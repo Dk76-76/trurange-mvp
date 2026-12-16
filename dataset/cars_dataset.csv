@@ -1,0 +1,57 @@
+car_id,brand,model,variant,powertrain_type,battery_kwh,fuel_tank_litres,ev_claimed_range_km,fuel_claimed_range_km,total_claimed_range_km,kerb_weight_kg,fast_charge_kw,tier
+EV01,Tata,Curvv EV,55 kWh,EV,55.0,0,585,0,585,1670,70,Free
+EV02,Tata,Nexon EV,45 kWh,EV,45.0,0,489,0,489,1590,60,Free
+EV03,Tata,Nexon EV,MR 30 kWh,EV,30.0,0,325,0,325,1520,50,Free
+EV04,Tata,Punch EV,LR 35 kWh,EV,35.0,0,421,0,421,1335,50,Free
+EV05,Tata,Tiago EV,LR 24 kWh,EV,24.0,0,293,0,293,1160,25,Free
+EV06,Tata,Tigor EV,26 kWh,EV,26.0,0,315,0,315,1235,25,Free
+EV07,Mahindra,BE 6,79 kWh,EV,79.0,0,683,0,683,2115,175,Free
+EV08,Mahindra,XEV 9e,79 kWh,EV,79.0,0,656,0,656,2201,175,Free
+EV09,Mahindra,XUV400,EL Pro 39.4 kWh,EV,39.4,0,456,0,456,1578,50,Free
+EV10,MG,Windsor EV,38 kWh,EV,38.0,0,332,0,332,1576,45,Free
+EV11,MG,Windsor EV,Pro 52.9 kWh,EV,52.9,0,449,0,449,1650,60,Free
+EV12,MG,ZS EV,50.3 kWh,EV,50.3,0,461,0,461,1518,76,Free
+EV13,MG,Comet EV,17.3 kWh,EV,17.3,0,230,0,230,817,0,Free
+EV14,Hyundai,Creta Electric,LR 51.4 kWh,EV,51.4,0,473,0,473,1725,100,Free
+EV15,Hyundai,Ioniq 5,72.6 kWh,EV,72.6,0,631,0,631,2020,350,Free
+EV16,BYD,Atto 3,60.48 kWh,EV,60.48,0,521,0,521,1750,80,Free
+EV17,BYD,Seal,82.56 kWh,EV,82.56,0,650,0,650,2055,150,Free
+EV18,BYD,eMAX 7,71.8 kWh,EV,71.8,0,530,0,530,1800,115,Free
+EV19,Kia,EV6,84 kWh,EV,84.0,0,708,0,708,2015,350,Free
+EV20,Citroen,eC3,29.2 kWh,EV,29.2,0,320,0,320,1320,30,Free
+EV21,Maruti Suzuki,e Vitara,49 kWh,EV,49.0,0,500,0,500,1700,50,Free
+EV22,Maruti Suzuki,e Vitara,61 kWh,EV,61.0,0,543,0,543,1815,70,Free
+HYB01,Maruti Suzuki,Grand Vitara,Strong Hybrid,Hybrid,0,45,0,1259,1259,1295,0,Free
+HYB02,Maruti Suzuki,Invicto,Strong Hybrid,Hybrid,0,52,0,1208,1208,1680,0,Free
+HYB03,Toyota,Urban Cruiser Hyryder,Strong Hybrid,Hybrid,0,45,0,1259,1259,1295,0,Free
+HYB04,Toyota,Innova Hycross,Strong Hybrid,Hybrid,0,52,0,1208,1208,1745,0,Free
+HYB05,Toyota,Camry,Hybrid,Hybrid,0,50,0,1275,1275,1665,0,Free
+HYB06,Honda,City,e:HEV Hybrid,Hybrid,0,40,0,1085,1085,1280,0,Free
+ICE01,Hyundai,Venue,1.2 Petrol,Petrol,0,45,0,777,777,1150,0,Free
+ICE02,Hyundai,Creta,1.5 Petrol,Petrol,0,50,0,870,870,1300,0,Free
+ICE03,Hyundai,Creta,1.5 Diesel,Diesel,0,50,0,1090,1090,1350,0,Free
+ICE04,Hyundai,Verna,1.5 Petrol,Petrol,0,45,0,927,927,1250,0,Free
+ICE05,Hyundai,Alcazar,1.5 Petrol,Petrol,0,50,0,725,725,1700,0,Free
+ICE06,Maruti Suzuki,Swift,1.2 Petrol,Petrol,0,37,0,918,918,920,0,Free
+ICE07,Maruti Suzuki,Brezza,1.5 Petrol,Petrol,0,48,0,955,955,1180,0,Free
+ICE08,Maruti Suzuki,Fronx,1.2 Petrol,Petrol,0,37,0,806,806,1010,0,Free
+ICE09,Maruti Suzuki,Ertiga,1.5 Petrol,Petrol,0,45,0,923,923,1180,0,Free
+ICE10,Maruti Suzuki,XL6,1.5 Petrol,Petrol,0,45,0,912,912,1230,0,Free
+ICE11,Maruti Suzuki,Baleno,1.2 Petrol,Petrol,0,37,0,827,827,960,0,Free
+ICE12,Tata,Nexon,1.2 Petrol,Petrol,0,44,0,767,767,1290,0,Free
+ICE13,Tata,Harrier,2.0 Diesel,Diesel,0,50,0,840,840,1850,0,Free
+ICE14,Tata,Safari,2.0 Diesel,Diesel,0,50,0,815,815,1950,0,Free
+ICE15,Tata,Punch,1.2 Petrol,Petrol,0,37,0,743,743,1030,0,Free
+ICE16,Mahindra,XUV700,2.0 Petrol,Petrol,0,60,0,990,990,1950,0,Free
+ICE17,Mahindra,XUV700,2.2 Diesel,Diesel,0,60,0,990,990,1980,0,Free
+ICE18,Mahindra,Scorpio-N,2.2 Diesel,Diesel,0,57,0,880,880,2030,0,Free
+ICE19,Mahindra,Thar Roxx,2.0 Petrol,Petrol,0,57,0,866,866,2000,0,Free
+ICE20,Mahindra,XUV 3XO,1.2 Petrol,Petrol,0,42,0,844,844,1300,0,Free
+ICE21,Toyota,Fortuner,2.8 Diesel,Diesel,0,80,0,1152,1152,2100,0,Free
+ICE22,Toyota,Innova Crysta,2.4 Diesel,Diesel,0,55,0,842,842,1800,0,Free
+ICE23,Kia,Seltos,1.5 Petrol,Petrol,0,50,0,885,885,1400,0,Free
+ICE24,Kia,Sonet,1.2 Petrol,Petrol,0,45,0,846,846,1200,0,Free
+ICE25,Kia,Carens,1.5 Petrol,Petrol,0,45,0,743,743,1500,0,Free
+ICE26,Honda,Elevate,1.5 Petrol,Petrol,0,40,0,652,652,1250,0,Free
+ICE27,Volkswagen,Virtus,1.0 TSI,Petrol,0,45,0,936,936,1255,0,Free
+ICE28,Volkswagen,Taigun,1.0 TSI,Petrol,0,50,0,1000,1000,1260,0,Free
