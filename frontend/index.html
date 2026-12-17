@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TruRange — Drive Far. Drive Sure.</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="border-b border-gray-800 bg-gray-900/95 px-6 py-3.5 flex items-center justify-between sticky top-0 z-50">
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">TruRange</h1>
+      <p class="text-[11px] text-gray-400">Drive Far. Drive Sure. Every Kilometer Calculated.</p>
+    </div>
+    <div class="hidden sm:flex items-center gap-2 text-xs mono bg-gray-800 border border-gray-700 px-3 py-1.5 rounded-full text-gray-200">
+      <span class="w-2 h-2 rounded-full bg-green-400"></span>
+      <span>Engine v2.0</span>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12">
+
+    <!-- Left Controls -->
+    <aside class="lg:col-span-4 border-r border-gray-800 bg-gray-900 p-5 overflow-y-auto space-y-5">
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">1. Vehicle</h2>
+        <select id="carSelect" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400">
+          <option value="">Loading 56 Indian cars...</option>
+        </select>
+        <p id="carSpecsBadge" class="text-xs text-gray-400 mt-2 mono">Select a vehicle to view specs</p>
+      </div>
+
+      <div class="border-t border-gray-800 pt-4 space-y-3">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400">2. Route</h2>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Start City</label>
+          <input type="text" id="sourceCity" value="Navsari"
+            class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Destination City</label>
+          <input type="text" id="destCity" value="Jaipur"
+            class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+      </div>
+
+      <div class="border-t border-gray-800 pt-4 space-y-4">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400">3. Conditions</h2>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-gray-400">Current Battery / Fuel</span>
+            <span id="pctVal" class="mono font-bold">95%</span>
+          </div>
+          <input type="range" id="currentPct" min="10" max="100" value="95" class="w-full cursor-pointer" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-gray-400">Cruising Speed</span>
+            <span id="speedVal" class="mono font-bold">85 km/h</span>
+          </div>
+          <input type="range" id="avgSpeed" min="50" max="120" step="5" value="85" class="w-full cursor-pointer" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">AC</label>
+            <select id="acOn" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white">
+              <option value="1" selected>ON</option>
+              <option value="0">OFF</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Load</label>
+            <select id="payloadKg" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white">
+              <option value="80">Solo (~80 kg)</option>
+              <option value="200" selected>2-3 People (~200 kg)</option>
+              <option value="320">4 People + Bags (~320 kg)</option>
+              <option value="420">Full Load (~420 kg)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button id="planBtn"
+        class="w-full py-3 rounded-lg bg-sky-500 hover:bg-sky-400 text-gray-950 font-bold text-sm transition cursor-pointer">
+        Calculate TruRange & Route
+      </button>
+
+      <p id="errorBox" class="hidden text-xs text-red-400 bg-red-950/50 border border-red-800 rounded-lg p-3"></p>
+    </aside>
+
+    <!-- Right Map + Results -->
+    <section class="lg:col-span-8 flex flex-col relative">
+      <div id="map" class="flex-1"></div>
+
+      <div id="resultsPanel" class="hidden bg-gray-900 border-t border-gray-800 p-5 space-y-4 max-h-[45vh] overflow-y-auto">
+        <!-- Metrics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
+            <p class="text-[11px] text-gray-400">Trip Distance</p>
+            <p id="resDist" class="text-lg font-bold mono">-- km</p>
+            <p id="resTime" class="text-[11px] text-gray-500">-- hrs total</p>
+          </div>
+          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
+            <p class="text-[11px] text-gray-400">Range Band</p>
+            <p id="resBand" class="text-base font-bold mono">-- km</p>
+            <p id="resExpected" class="text-[11px] text-gray-500">Expected: -- km</p>
+          </div>
+          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
+            <p class="text-[11px] text-gray-400">Pitstops Needed</p>
+            <p id="resStops" class="text-lg font-bold mono">--</p>
+            <p id="resStopTime" class="text-[11px] text-gray-500">-- min total</p>
+          </div>
+          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
+            <p class="text-[11px] text-gray-400">Route Weather</p>
+            <p id="resTemp" class="text-lg font-bold mono">-- °C</p>
+            <p class="text-[11px] text-gray-500">Live Open-Meteo</p>
+          </div>
+        </div>
+
+        <!-- Factor Impact Breakdown -->
+        <div id="impactBox" class="bg-gray-950 border border-gray-800 rounded-lg p-3 text-xs flex flex-wrap gap-4 mono text-gray-300"></div>
+
+        <!-- Sequential Pitstops List -->
+        <div id="pitstopsContainer" class="space-y-2.5"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
