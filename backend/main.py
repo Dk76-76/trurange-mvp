@@ -1,0 +1,139 @@
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.schemas import RangeRequest, TripPlanRequest
+from backend.ml_predictor import cars_df, get_car_by_id, predict_with_insights
+from backend.routing_service import get_city_coordinates, get_osrm_route, get_live_temperature
+from backend.pitstop_engine import plan_sequential_pitstops
+
+app = FastAPI(
+    title="TruRange API",
+    description="Modular Real-World EV & Fuel Range Intelligence Engine",
+    version="2.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/")
+def home():
+    return {
+        "status": "online",
+        "app": "TruRange Engine v2.0 (Modular)",
+        "cars_loaded": len(cars_df)
+    }
+
+
+@app.get("/cars")
+def get_all_cars():
+    """Returns all 56 Indian vehicles for the frontend dropdown."""
+    return {"total": len(cars_df), "cars": cars_df.to_dict(orient="records")}
+
+
+@app.post("/predict-range")
+def predict_range(req: RangeRequest):
+    """Predicts real-world range with confidence band and factor-by-factor breakdown."""
+    car = get_car_by_id(req.car_id)
+    if car is None:
+        raise HTTPException(status_code=404, detail="Car ID not found.")
+
+    insights = predict_with_insights(
+        car=car,
+        current_pct=req.current_pct,
+        avg_speed_kmh=req.avg_speed_kmh,
+        ac_on=req.ac_on,
+        ambient_temp_c=req.ambient_temp_c,
+        payload_kg=req.payload_kg,
+        elevation_gain_m_per_km=req.elevation_gain_m_per_km
+    )
+
+    claimed_for_pct = round(float(car["total_claimed_range_km"] * (req.current_pct / 100.0)), 1)
+
+    return {
+        "car": f"{car['brand']} {car['model']} ({car['variant']})",
+        "powertrain_type": car["powertrain_type"],
+        "claimed_range_for_pct_km": claimed_for_pct,
+        **insights
+    }
+
+
+@app.post("/plan-trip")
+def plan_trip(req: TripPlanRequest):
+    """Plans a full highway trip with live weather, ML range band, and sequential multi-stop pitstops."""
+    car = get_car_by_id(req.car_id)
+    if car is None:
+        raise HTTPException(status_code=404, detail="Car ID not found.")
+
+    # 1. Geocode start & destination (cached)
+    start_lat, start_lon, start_full = get_city_coordinates(req.source_city)
+    end_lat, end_lon, end_full = get_city_coordinates(req.destination_city)
+
+    # 2. Fetch real highway route from OSRM
+    distance_km, drive_hrs, full_coords = get_osrm_route(start_lat, start_lon, end_lat, end_lon)
+
+    # 3. Fetch live midpoint weather temperature (cached)
+    mid_lat, mid_lon = (start_lat + end_lat) / 2.0, (start_lon + end_lon) / 2.0
+    live_temp_c = get_live_temperature(mid_lat, mid_lon)
+
+    # 4. Predict range for current charge/fuel AND full 100% (used for post-pitstop legs)
+    current_insights = predict_with_insights(
+        car=car,
+        current_pct=req.current_pct,
+        avg_speed_kmh=req.avg_speed_kmh,
+        ac_on=req.ac_on,
+        ambient_temp_c=live_temp_c,
+        payload_kg=req.payload_kg,
+        elevation_gain_m_per_km=1.5
+    )
+    full_insights = predict_with_insights(
+        car=car,
+        current_pct=100.0,
+        avg_speed_kmh=req.avg_speed_kmh,
+        ac_on=req.ac_on,
+        ambient_temp_c=live_temp_c,
+        payload_kg=req.payload_kg,
+        elevation_gain_m_per_km=1.5
+    )
+
+    # 5. Run sequential multi-stop pitstop engine
+    pitstop_plan = plan_sequential_pitstops(
+        car=car,
+        total_distance_km=distance_km,
+        full_coords=full_coords,
+        initial_safe_range_km=current_insights["safe_usable_range_km"],
+        full_safe_range_km=full_insights["safe_usable_range_km"],
+        initial_pct=req.current_pct
+    )
+
+    # Downsample route geometry for fast frontend rendering
+    step = max(1, len(full_coords) // 250)
+    slim_coords = full_coords[::step]
+    if slim_coords[-1] != full_coords[-1]:
+        slim_coords.append(full_coords[-1])
+
+    total_trip_hrs = round(drive_hrs + (pitstop_plan["total_stop_time_min"] / 60.0), 2)
+
+    return {
+        "car": f"{car['brand']} {car['model']} ({car['variant']})",
+        "powertrain_type": car["powertrain_type"],
+        "fast_charge_kw": int(car["fast_charge_kw"]),
+        "route": {
+            "source": start_full.split(",")[0],
+            "destination": end_full.split(",")[0],
+            "distance_km": distance_km,
+            "driving_duration_hrs": drive_hrs,
+            "total_duration_with_stops_hrs": total_trip_hrs,
+            "live_weather_temp_c": live_temp_c,
+            "start_coord": [start_lat, start_lon],
+            "end_coord": [end_lat, end_lon],
+            "path_coordinates": slim_coords
+        },
+        "range_analysis": current_insights,
+        "pitstop_plan": pitstop_plan
+    }
