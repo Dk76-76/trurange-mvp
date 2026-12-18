@@ -1,0 +1,2 @@
+timestamp,car_id,source_city,destination_city,predicted_km,actual_distance_km,start_pct,end_pct,pct_used,estimated_full_actual_km,avg_speed_kmh,ac_on,notes
+2026-12-18T11:19:54,EV02,Navsari,chadi,287.3,851.0,100.0,15.0,85.0,1001.2,100.0,1,

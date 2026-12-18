@@ -10,6 +10,8 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#111827" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -133,6 +135,32 @@
 
         <!-- Sequential Pitstops List -->
         <div id="pitstopsContainer" class="space-y-2.5"></div>
+        <!-- Real-World Feedback Form -->
+        <div class="bg-gray-950 border border-gray-800 rounded-lg p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Report Actual Range</h3>
+            <span class="text-[11px] text-gray-500">Helps improve TruRange</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Actual km</label>
+              <input type="number" id="fbActualKm" placeholder="e.g. 310" step="0.1"
+                class="w-full bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">End %</label>
+              <input type="number" id="fbEndPct" placeholder="e.g. 15" min="0" max="95"
+                class="w-full bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div class="flex items-end">
+              <button id="fbSubmitBtn"
+                class="w-full py-1.5 rounded bg-sky-500 hover:bg-sky-400 text-gray-950 font-bold text-xs cursor-pointer">
+                Submit
+              </button>
+            </div>
+          </div>
+          <p id="fbStatus" class="hidden text-xs"></p>
+        </div>
       </div>
     </section>
   </main>

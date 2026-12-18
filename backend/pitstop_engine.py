@@ -56,7 +56,7 @@ def plan_sequential_pitstops(
             break
 
         # Stop slightly before safe_range runs out (at ~85% of current usable safe range)
-        leg_distance_km = round(current_safe_range_km * 0.85, 1)
+        leg_distance_km = round(current_safe_range_km * 0.98, 1)
         traveled_km = round(traveled_km + leg_distance_km, 1)
 
         if traveled_km >= total_distance_km:

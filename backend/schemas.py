@@ -19,3 +19,15 @@ class TripPlanRequest(BaseModel):
     avg_speed_kmh: float = Field(default=80.0, ge=30.0, le=140.0)
     ac_on: int = Field(default=1, ge=0, le=1)
     payload_kg: float = Field(default=150.0, ge=50.0, le=600.0)
+
+class FeedbackRequest(BaseModel):
+    car_id: str
+    source_city: str
+    destination_city: str
+    predicted_km: float = Field(..., gt=0)
+    actual_distance_km: float = Field(..., gt=0)
+    start_pct: float = Field(..., ge=5.0, le=100.0)
+    end_pct: float = Field(..., ge=0.0, le=95.0)
+    avg_speed_kmh: float = Field(default=80.0, ge=30.0, le=140.0)
+    ac_on: int = Field(default=1, ge=0, le=1)
+    notes: str = Field(default="", max_length=250)

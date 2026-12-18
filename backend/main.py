@@ -1,3 +1,8 @@
+import csv
+import os
+from datetime import datetime
+from backend.schemas import RangeRequest, TripPlanRequest, FeedbackRequest
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -136,4 +141,35 @@ def plan_trip(req: TripPlanRequest):
         },
         "range_analysis": current_insights,
         "pitstop_plan": pitstop_plan
+    }
+
+FEEDBACK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "feedback_logs.csv")
+
+
+@app.post("/feedback")
+def submit_feedback(req: FeedbackRequest):
+    """Saves real-world Predicted vs Actual range feedback for future ML retraining."""
+    file_exists = os.path.isfile(FEEDBACK_FILE)
+    pct_used = round(req.start_pct - req.end_pct, 1)
+    estimated_full_actual = round((req.actual_distance_km / max(1.0, pct_used)) * 100.0, 1)
+
+    with open(FEEDBACK_FILE, mode="a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            writer.writerow([
+                "timestamp", "car_id", "source_city", "destination_city",
+                "predicted_km", "actual_distance_km", "start_pct", "end_pct",
+                "pct_used", "estimated_full_actual_km", "avg_speed_kmh", "ac_on", "notes"
+            ])
+        writer.writerow([
+            datetime.now().isoformat(timespec="seconds"),
+            req.car_id, req.source_city, req.destination_city,
+            req.predicted_km, req.actual_distance_km, req.start_pct, req.end_pct,
+            pct_used, estimated_full_actual, req.avg_speed_kmh, req.ac_on, req.notes
+        ])
+
+    return {
+        "status": "saved",
+        "message": "Thank you! Real-world feedback recorded for TruRange model training.",
+        "estimated_full_actual_km": estimated_full_actual
     }
