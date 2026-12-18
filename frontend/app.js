@@ -1,4 +1,4 @@
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = "https://dk76-76--trurange-api-fastapi-app.us-east.modal.run";
 let allCars = [];
 let routeLayer = null;
 const markersLayer = L.layerGroup();

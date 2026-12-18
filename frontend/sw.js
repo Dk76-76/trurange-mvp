@@ -34,9 +34,9 @@ self.addEventListener("fetch", (event) => {
   const url = event.request.url;
 
   // Never cache live backend API or OpenStreetMap tile requests here
-  if (url.includes("127.0.0.1:8000") || url.includes("tile.openstreetmap.org")) {
-    return;
-  }
+ if (url.includes("modal.run") || url.includes("127.0.0.1:8000") || url.includes("tile.openstreetmap.org")) {
+  return;
+}
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
