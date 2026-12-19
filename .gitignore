@@ -1,7 +1,12 @@
-venv/
-.venv/
-__pycache__/
-*.pyc
+# Local secrets & config
+backend/api_config.py
 .env
-.DS_Store
-.ipynb_checkpoints/
+.env.*
+*.local
+
+# Python / Modal / IDE
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.modal/
