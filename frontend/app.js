@@ -3,6 +3,12 @@ let allCars = [];
 let routeLayer = null;
 const markersLayer = L.layerGroup();
 
+// Real GPS Live Tracking state
+let gpsWatchId = null;
+let liveUserMarker = null;
+let lastGpsPoint = null;
+let isUserDriving = false;
+
 const LAST_TRIP_KEY = "trurange_last_trip";
 let lastTripContext = null;
 
@@ -22,6 +28,150 @@ document.getElementById("avgSpeed").addEventListener("input", (e) => {
   document.getElementById("speedVal").innerText = `${e.target.value} km/h`;
 });
 document.getElementById("planBtn").addEventListener("click", calculateTrip);
+
+// Safe text helper for HTML templates
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// --- Real GPS Helpers ---
+function toRad(deg) {
+  return (deg * Math.PI) / 180;
+}
+
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function bearingDeg(lat1, lon1, lat2, lon2) {
+  const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function getLiveArrowIcon(driving) {
+  return L.divIcon({
+    className: "trurange-live-gps",
+    html: `<div style="
+      width: 26px; height: 26px; border-radius: 9999px;
+      background: ${driving ? "#22c55e" : "#38bdf8"};
+      color: #030712; font-weight: 900; font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 14px ${driving ? "rgba(34,197,94,0.9)" : "rgba(56,189,248,0.8)"};
+    ">${driving ? "➤" : "•"}</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
+
+function updateLiveStatusUI(text, driving) {
+  const el = document.getElementById("gpsStatus");
+  if (!el) return;
+  el.innerText = text;
+  el.className = driving
+    ? "text-xs font-semibold text-emerald-400"
+    : "text-xs font-semibold text-sky-300";
+}
+
+function startLiveLocation() {
+  if (!("geolocation" in navigator)) {
+    updateLiveStatusUI("GPS not supported on this device", false);
+    return;
+  }
+  if (gpsWatchId !== null) return;
+
+  updateLiveStatusUI("Requesting GPS permission...", false);
+
+  gpsWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const { latitude: lat, longitude: lon, speed, heading } = pos.coords;
+      const now = pos.timestamp || Date.now();
+
+      let speedKmh = 0;
+      let calculatedHeading = null;
+
+      if (typeof speed === "number" && !Number.isNaN(speed) && speed >= 0) {
+        speedKmh = speed * 3.6;
+      } else if (lastGpsPoint) {
+        const distM = distanceMeters(lastGpsPoint.lat, lastGpsPoint.lon, lat, lon);
+        const dtSec = Math.max((now - lastGpsPoint.time) / 1000, 1);
+        if (distM > 3) {
+          speedKmh = (distM / dtSec) * 3.6;
+          calculatedHeading = bearingDeg(lastGpsPoint.lat, lastGpsPoint.lon, lat, lon);
+        }
+      }
+
+      isUserDriving = speedKmh > 5;
+      const angle =
+        typeof heading === "number" && !Number.isNaN(heading)
+          ? heading
+          : calculatedHeading ?? 0;
+
+      const icon = getLiveArrowIcon(isUserDriving);
+
+      if (!liveUserMarker) {
+        liveUserMarker = L.marker([lat, lon], { icon, zIndexOffset: 1200 }).addTo(map);
+      } else {
+        liveUserMarker.setLatLng([lat, lon]);
+        liveUserMarker.setIcon(icon);
+      }
+
+      const arrowEl = liveUserMarker.getElement()?.firstElementChild;
+      if (arrowEl) {
+        arrowEl.style.transform = isUserDriving ? `rotate(${angle - 90}deg)` : "rotate(0deg)";
+      }
+
+      liveUserMarker.bindPopup(
+        `<b>${isUserDriving ? "Driving" : "Stationary"}</b><br>Speed: ${speedKmh.toFixed(1)} km/h`
+      );
+
+      updateLiveStatusUI(
+        isUserDriving
+          ? `Driving · ${speedKmh.toFixed(1)} km/h`
+          : `Stopped / Parked · ${speedKmh.toFixed(1)} km/h`,
+        isUserDriving
+      );
+
+      lastGpsPoint = { lat, lon, time: now };
+    },
+    (err) => {
+      const msg =
+        err.code === 1
+          ? "Location permission denied"
+          : err.code === 2
+          ? "GPS signal unavailable"
+          : "GPS timeout";
+      updateLiveStatusUI(msg, false);
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 2000,
+      timeout: 15000,
+    }
+  );
+}
+
+function stopLiveLocation() {
+  if (gpsWatchId !== null) {
+    navigator.geolocation.clearWatch(gpsWatchId);
+    gpsWatchId = null;
+  }
+  updateLiveStatusUI("GPS Off", false);
+}
 
 // Load 111 Cars
 async function loadCars() {
@@ -63,6 +213,50 @@ function updateCarBadge() {
     document.getElementById("carSpecsBadge").innerText =
       `${car.powertrain_type} | ${cap} | Claimed: ${car.total_claimed_range_km} km`;
   }
+}
+
+// Score & pick best station among primary + alternatives if provided
+function getBestStation(stop) {
+  const candidates = [];
+  if (stop.primary_station) candidates.push(stop.primary_station);
+  if (Array.isArray(stop.alternatives)) candidates.push(...stop.alternatives);
+  if (Array.isArray(stop.stations)) candidates.push(...stop.stations);
+  if (!candidates.length) return null;
+
+  const ranked = candidates
+    .map((st) => {
+      let score = 0;
+      const kw = Number(st.power_kw || st.kw || 0);
+      const detour = Number(st.detour_km ?? st.distance_km ?? 0);
+      const status = String(st.status || "").toLowerCase();
+      const reasons = [];
+
+      if (kw > 0) {
+        score += Math.min(kw, 180) * 0.4;
+        reasons.push(`${kw} kW`);
+      }
+      if (detour > 0) {
+        score -= detour * 3;
+        reasons.push(`${detour} km detour`);
+      }
+      if (status.includes("active") || status.includes("online") || status.includes("avail")) {
+        score += 25;
+        reasons.push("available");
+      }
+      if (st.is_recommended) {
+        score += 20;
+        reasons.push("recommended");
+      }
+
+      return {
+        station: st,
+        score,
+        reasonText: reasons.length ? reasons.join(" · ") : "closest match",
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  return ranked[0];
 }
 
 // Plan Trip & Render Multi-Stops
@@ -156,11 +350,11 @@ function renderResults(data) {
 
   L.circleMarker(route.start_coord, {
     radius: 8, fillColor: "#4ADE80", color: "#111827", weight: 2, fillOpacity: 1,
-  }).bindPopup(`<b>Start:</b> ${route.source}`).addTo(markersLayer);
+  }).bindPopup(`<b>Start:</b> ${escapeHtml(route.source)}`).addTo(markersLayer);
 
   L.circleMarker(route.end_coord, {
     radius: 8, fillColor: "#F87171", color: "#111827", weight: 2, fillOpacity: 1,
-  }).bindPopup(`<b>Destination:</b> ${route.destination}`).addTo(markersLayer);
+  }).bindPopup(`<b>Destination:</b> ${escapeHtml(route.destination)}`).addTo(markersLayer);
 
   // Pitstops List & Markers
   const container = document.getElementById("pitstopsContainer");
@@ -169,16 +363,19 @@ function renderResults(data) {
   if (!pp.needs_pitstop) {
     container.innerHTML = `
       <div class="rounded-lg p-3 border border-green-700/50 bg-green-950/30 text-green-300 text-xs sm:text-sm">
-        ✅ Direct trip possible! You can reach <b>${route.destination}</b> without stopping.
+        ✅ Direct trip possible! You can reach <b>${escapeHtml(route.destination)}</b> without stopping.
       </div>`;
   } else {
     pp.stops.forEach((stop) => {
-      const st = stop.primary_station;
+      const best = getBestStation(stop);
+      const st = best ? best.station : stop.primary_station;
       if (st) {
         L.circleMarker([st.lat, st.lon], {
           radius: 9, fillColor: "#FBBF24", color: "#111827", weight: 2, fillOpacity: 1,
         })
-          .bindPopup(`<b>Stop ${stop.stop_number} (${stop.at_km} km):</b><br>${st.name}<br>Est. ${stop.estimated_stop_min} min`)
+          .bindPopup(
+            `<b>Stop ${stop.stop_number} (${stop.at_km} km) · ★ Best Pick:</b><br>${escapeHtml(st.name)}<br>Est. ${stop.estimated_stop_min} min`
+          )
           .addTo(markersLayer);
       }
 
@@ -186,11 +383,15 @@ function renderResults(data) {
       card.className = "rounded-lg p-3 border border-gray-800 bg-gray-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs";
       card.innerHTML = `
         <div>
-          <span class="mono font-bold text-amber-400">Stop ${stop.stop_number} · ${stop.at_km} km</span>
-          <p class="font-semibold text-white mt-0.5">${st ? st.name : "Highway Pitstop"}</p>
-          <p class="text-gray-400">Arrive: ${stop.arrival_pct}% → Charge to ${stop.refill_to_pct}% (~${stop.estimated_stop_min} min) · ${st ? st.status : ""}</p>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="mono font-bold text-amber-400">Stop ${stop.stop_number} · ${stop.at_km} km</span>
+            ${st ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">★ Best Pick</span>` : ""}
+            ${best ? `<span class="text-[10px] text-gray-500">${escapeHtml(best.reasonText)}</span>` : ""}
+          </div>
+          <p class="font-semibold text-white mt-0.5">${st ? escapeHtml(st.name) : "Highway Pitstop"}</p>
+          <p class="text-gray-400">Arrive: ${stop.arrival_pct}% → Charge to ${stop.refill_to_pct}% (~${stop.estimated_stop_min} min) · ${st ? escapeHtml(st.status) : ""}</p>
         </div>
-        ${st ? `<a href="${st.google_maps_url}" target="_blank" class="px-3 py-1.5 rounded bg-amber-400 text-gray-950 font-bold text-center shrink-0 hover:bg-amber-300">Maps ↗</a>` : ""}
+        ${st ? `<a href="${escapeHtml(st.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded bg-amber-400 text-gray-950 font-bold text-center shrink-0 hover:bg-amber-300">Maps ↗</a>` : ""}
       `;
       container.appendChild(card);
     });
@@ -210,6 +411,10 @@ if ("serviceWorker" in navigator) {
       .catch((err) => console.log("SW registration failed:", err));
   });
 }
+
+// Start live GPS tracking on load & clean up on unload
+window.addEventListener("load", startLiveLocation);
+window.addEventListener("beforeunload", stopLiveLocation);
 
 // --- Offline Last-Trip Save & Auto-Restore ---
 function saveLastTrip(data, context = null) {
