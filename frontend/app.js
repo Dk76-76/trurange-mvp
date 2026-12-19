@@ -3,6 +3,9 @@ let allCars = [];
 let routeLayer = null;
 const markersLayer = L.layerGroup();
 
+const LAST_TRIP_KEY = "trurange_last_trip";
+let lastTripContext = null;
+
 // Initialize Map
 const map = L.map("map").setView([22.5, 75.5], 5);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -20,7 +23,7 @@ document.getElementById("avgSpeed").addEventListener("input", (e) => {
 });
 document.getElementById("planBtn").addEventListener("click", calculateTrip);
 
-// Load 56 Cars
+// Load 111 Cars
 async function loadCars() {
   try {
     const res = await fetch(`${API_BASE}/cars`);
@@ -49,7 +52,7 @@ async function loadCars() {
     updateCarBadge();
     select.addEventListener("change", updateCarBadge);
   } catch (err) {
-    document.getElementById("carSelect").innerHTML = `<option>Backend Offline — Start Uvicorn</option>`;
+    document.getElementById("carSelect").innerHTML = `<option>Backend Offline — Check API</option>`;
   }
 }
 
@@ -97,7 +100,6 @@ async function calculateTrip() {
     if (!res.ok) throw new Error(data.detail || "Failed to plan trip.");
 
     renderResults(data);
-    saveLastTrip(data);
     lastTripContext = {
       car_id: payload.car_id,
       source_city: payload.source_city,
@@ -105,9 +107,9 @@ async function calculateTrip() {
       predicted_km: data.range_analysis.expected_km,
       start_pct: payload.current_pct,
       avg_speed_kmh: payload.avg_speed_kmh,
-      ac_on: payload.ac_on
+      ac_on: Boolean(payload.ac_on),
     };
-    
+    saveLastTrip(data, lastTripContext);
   } catch (err) {
     errorBox.innerText = err.message;
     errorBox.classList.remove("hidden");
@@ -128,11 +130,13 @@ function renderResults(data) {
   document.getElementById("resBand").innerText =
     `${ra.range_band_km.conservative}–${ra.range_band_km.optimistic} km`;
   document.getElementById("resExpected").innerText = `Expected: ${ra.expected_km} km`;
-  document.getElementById("resStops").innerText = pp.needs_pitstop ? `${pp.total_stops} ${pp.total_stops === 1 ? "Stop" : "Stops"}`: "Direct";
+  document.getElementById("resStops").innerText = pp.needs_pitstop
+    ? `${pp.total_stops} ${pp.total_stops === 1 ? "Stop" : "Stops"}`
+    : "Direct";
   document.getElementById("resStopTime").innerText = `${pp.total_stop_time_min} min charging/fuel`;
   document.getElementById("resTemp").innerText = `${route.live_weather_temp_c} °C`;
 
-const imp = ra.impact_breakdown_km;
+  const imp = ra.impact_breakdown_km;
   const userSpeed = document.getElementById("avgSpeed").value;
   document.getElementById("impactBox").innerHTML = `
     <span>AC Impact: <b>${imp.ac_usage} km</b></span>
@@ -208,13 +212,12 @@ if ("serviceWorker" in navigator) {
 }
 
 // --- Offline Last-Trip Save & Auto-Restore ---
-const LAST_TRIP_KEY = "trurange_last_trip";
-
-function saveLastTrip(data) {
+function saveLastTrip(data, context = null) {
   try {
     localStorage.setItem(LAST_TRIP_KEY, JSON.stringify({
       savedAt: new Date().toLocaleString(),
-      trip: data
+      trip: data,
+      context,
     }));
   } catch (e) {
     console.warn("Could not save trip offline:", e);
@@ -228,6 +231,7 @@ function restoreLastTripIfAvailable() {
     const parsed = JSON.parse(raw);
     if (parsed && parsed.trip) {
       renderResults(parsed.trip);
+      if (parsed.context) lastTripContext = parsed.context;
       console.log("Restored last planned trip from offline cache:", parsed.savedAt);
     }
   } catch (e) {
@@ -239,25 +243,27 @@ function restoreLastTripIfAvailable() {
 restoreLastTripIfAvailable();
 
 // --- Real-World Feedback Submission ---
-let lastTripContext = null;
-
 document.getElementById("fbSubmitBtn").addEventListener("click", async () => {
   const statusEl = document.getElementById("fbStatus");
+  const btn = document.getElementById("fbSubmitBtn");
   const actualKm = parseFloat(document.getElementById("fbActualKm").value);
   const endPct = parseFloat(document.getElementById("fbEndPct").value);
 
-  statusEl.classList.remove("hidden", "text-green-400", "text-red-400");
+  statusEl.classList.remove("hidden", "text-green-400", "text-red-400", "text-amber-400");
 
   if (!lastTripContext) {
     statusEl.innerText = "Calculate a trip first.";
     statusEl.classList.add("text-red-400");
     return;
   }
-  if (isNaN(actualKm) || actualKm <= 0 || isNaN(endPct) || endPct >= lastTripContext.start_pct) {
+  if (isNaN(actualKm) || actualKm <= 0 || isNaN(endPct) || endPct < 0 || endPct >= lastTripContext.start_pct) {
     statusEl.innerText = "Enter valid actual km and an End % lower than Start %.";
     statusEl.classList.add("text-red-400");
     return;
   }
+
+  btn.disabled = true;
+  btn.innerText = "Saving...";
 
   try {
     const res = await fetch(`${API_BASE}/feedback`, {
@@ -265,20 +271,29 @@ document.getElementById("fbSubmitBtn").addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...lastTripContext,
+        ac_on: Boolean(lastTripContext.ac_on),
         actual_distance_km: actualKm,
         end_pct: endPct,
-        notes: ""
-      })
+        notes: "",
+      }),
     });
     const out = await res.json();
     if (!res.ok) throw new Error(out.detail || "Failed to save feedback.");
 
-    statusEl.innerText = `Saved! Est. full range: ${out.estimated_full_actual_km} km`;
-    statusEl.classList.add("text-green-400");
+    if (out.supabase_saved) {
+      statusEl.innerText = `Saved to cloud! Est. full range: ${out.estimated_full_actual_km} km`;
+      statusEl.classList.add("text-green-400");
+    } else {
+      statusEl.innerText = `Saved locally (cloud sync pending). Est. full range: ${out.estimated_full_actual_km} km`;
+      statusEl.classList.add("text-amber-400");
+    }
     document.getElementById("fbActualKm").value = "";
     document.getElementById("fbEndPct").value = "";
   } catch (err) {
     statusEl.innerText = err.message;
     statusEl.classList.add("text-red-400");
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "Submit";
   }
 });
