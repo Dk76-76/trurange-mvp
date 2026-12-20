@@ -78,6 +78,17 @@ function getLiveArrowIcon(driving) {
   });
 }
 
+function formatAccuracyHint(accuracyMeters) {
+  if (typeof accuracyMeters !== "number" || Number.isNaN(accuracyMeters) || accuracyMeters <= 0) {
+    return "";
+  }
+  if (accuracyMeters > 1000) {
+    const km = Math.round(accuracyMeters / 1000);
+    return `Approx. location (Wi-Fi/ISP · ~${km} km)`;
+  }
+  return `±${Math.round(accuracyMeters)} m`;
+}
+
 function updateLiveStatusUI(text, driving) {
   const el = document.getElementById("gpsStatus");
   if (!el) return;
@@ -98,7 +109,7 @@ function startLiveLocation() {
 
   gpsWatchId = navigator.geolocation.watchPosition(
     (pos) => {
-      const { latitude: lat, longitude: lon, speed, heading } = pos.coords;
+      const { latitude: lat, longitude: lon, speed, heading, accuracy } = pos.coords;
       const now = pos.timestamp || Date.now();
 
       let speedKmh = 0;
@@ -135,14 +146,17 @@ function startLiveLocation() {
         arrowEl.style.transform = isUserDriving ? `rotate(${angle - 90}deg)` : "rotate(0deg)";
       }
 
+      const accHint = formatAccuracyHint(accuracy);
+      const stateLabel = isUserDriving ? "Driving" : "Stopped / Parked";
+
       liveUserMarker.bindPopup(
-        `<b>${isUserDriving ? "Driving" : "Stationary"}</b><br>Speed: ${speedKmh.toFixed(1)} km/h`
+        `<b>${escapeHtml(stateLabel)}</b><br>Speed: ${speedKmh.toFixed(1)} km/h${
+          accHint ? `<br><span style="opacity:0.8">${escapeHtml(accHint)}</span>` : ""
+        }`
       );
 
       updateLiveStatusUI(
-        isUserDriving
-          ? `Driving · ${speedKmh.toFixed(1)} km/h`
-          : `Stopped / Parked · ${speedKmh.toFixed(1)} km/h`,
+        accHint ? `${stateLabel} · ${speedKmh.toFixed(1)} km/h · ${accHint}` : `${stateLabel} · ${speedKmh.toFixed(1)} km/h`,
         isUserDriving
       );
 
