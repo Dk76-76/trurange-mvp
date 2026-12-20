@@ -6,10 +6,11 @@ from backend.schemas import RangeRequest, TripPlanRequest, FeedbackRequest
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.schemas import RangeRequest, TripPlanRequest
 from backend.ml_predictor import cars_df, get_car_by_id, predict_with_insights
 from backend.routing_service import get_city_coordinates, get_osrm_route, get_live_temperature
 from backend.pitstop_engine import plan_sequential_pitstops
+
+from backend.supabase_client import insert_row
 
 app = FastAPI(
     title="TruRange API",
@@ -37,7 +38,7 @@ def home():
 
 @app.get("/cars")
 def get_all_cars():
-    """Returns all 56 Indian vehicles for the frontend dropdown."""
+    """Returns all 111 Indian vehicles for the frontend dropdown."""
     return {"total": len(cars_df), "cars": cars_df.to_dict(orient="records")}
 
 
@@ -167,9 +168,24 @@ def submit_feedback(req: FeedbackRequest):
             req.predicted_km, req.actual_distance_km, req.start_pct, req.end_pct,
             pct_used, estimated_full_actual, req.avg_speed_kmh, req.ac_on, req.notes
         ])
-
+    supabase_saved = insert_row("feedback_logs", {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "car_id": req.car_id,
+        "source_city": req.source_city,
+        "destination_city": req.destination_city,
+        "predicted_km": float(req.predicted_km),
+        "actual_distance_km": float(req.actual_distance_km),
+        "start_pct": float(req.start_pct),
+        "end_pct": float(req.end_pct),
+        "pct_used": float(pct_used),
+        "estimated_full_actual_km": float(estimated_full_actual),
+        "avg_speed_kmh": float(req.avg_speed_kmh),
+        "ac_on": bool(req.ac_on),
+        "notes": req.notes or "",
+    })
     return {
-        "status": "saved",
-        "message": "Thank you! Real-world feedback recorded for TruRange model training.",
-        "estimated_full_actual_km": estimated_full_actual
-    }
+    "status": "saved",
+    "supabase_saved": supabase_saved,
+    "message": "Thank you! Real-world feedback recorded for TruRange model training.",
+    "estimated_full_actual_km": estimated_full_actual
+}

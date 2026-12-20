@@ -18,7 +18,7 @@ image = (
 app = modal.App("trurange-api", image=image)
 
 
-@app.function()
+@app.function(secrets=[modal.Secret.from_name("trurange-secrets")])
 @modal.asgi_app()
 def fastapi_app():
     from backend.main import app as web_app

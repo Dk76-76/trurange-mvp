@@ -22,8 +22,9 @@ def get_car_by_id(car_id: str):
 
 
 def _raw_predict(car, current_pct, avg_speed_kmh, ac_on, ambient_temp_c, payload_kg, elevation_gain_m_per_km) -> float:
+    p_code = powertrain_map.get(car["powertrain_type"], 2)
     input_df = pd.DataFrame([{
-        "powertrain_code": powertrain_map[car["powertrain_type"]],
+        "powertrain_code": p_code,
         "claimed_range_km": car["total_claimed_range_km"],
         "kerb_weight_kg": car["kerb_weight_kg"],
         "current_pct": current_pct,

@@ -1,14 +1,22 @@
+import os
 import time
 import requests
 from fastapi import HTTPException
 
-# Simple in-memory TTL cache (₹0 cost, protects Nominatim/Overpass from rate limits)
+from backend.api_config import WEATHER_API_KEY
+
+WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "").strip()
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
+
 _CACHE = {}
 CACHE_TTL_SECONDS = {
-    "geocode": 86400,   # 24 hours
-    "weather": 1800,    # 30 minutes
-    "pitstops": 43200,  # 12 hours
+    "geocode": 86400,
+    "weather": 1800,
+    "pitstops": 43200,
 }
+
+WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "").strip()
 
 
 def _get_cache(key: str):
@@ -24,13 +32,11 @@ def _set_cache(key: str, value, category: str):
 
 
 def get_city_coordinates(city_name: str):
-    """Converts city/place name to (lat, lon, display_name) with 24h cache + Open-Meteo fallback."""
     cache_key = f"geo:{city_name.strip().lower()}"
     cached = _get_cache(cache_key)
     if cached:
         return cached
 
-    # Layer 1: Try OpenStreetMap Nominatim
     try:
         url = "https://nominatim.openstreetmap.org/search"
         params = {"q": f"{city_name}, India", "format": "json", "limit": 1}
@@ -45,7 +51,6 @@ def get_city_coordinates(city_name: str):
     except Exception as e:
         print(f"[Geocoding] Nominatim failed for '{city_name}': {e}")
 
-    # Layer 2: Automatic Fallback to Open-Meteo Geocoding API (Free, no key, fast)
     try:
         om_url = "https://geocoding-api.open-meteo.com/v1/search"
         om_params = {"name": city_name, "count": 5, "language": "en", "format": "json"}
@@ -54,11 +59,7 @@ def get_city_coordinates(city_name: str):
         om_results = om_resp.json().get("results", [])
 
         if om_results:
-            # Prefer match inside India
-            match = next(
-                (r for r in om_results if r.get("country_code") == "IN"),
-                om_results[0]
-            )
+            match = next((r for r in om_results if r.get("country_code") == "IN"), om_results[0])
             display_name = f"{match['name']}, {match.get('admin1', '')}, India".strip(", ")
             result = (float(match["latitude"]), float(match["longitude"]), display_name)
             _set_cache(cache_key, result, "geocode")
@@ -73,7 +74,6 @@ def get_city_coordinates(city_name: str):
 
 
 def get_osrm_route(start_lat: float, start_lon: float, end_lat: float, end_lon: float):
-    """Fetches real highway distance, duration, and route coordinates from OSRM."""
     url = f"http://router.project-osrm.org/route/v1/driving/{start_lon},{start_lat};{end_lon},{end_lat}"
     params = {"overview": "full", "geometries": "geojson"}
     try:
@@ -93,11 +93,23 @@ def get_osrm_route(start_lat: float, start_lon: float, end_lat: float, end_lon: 
 
 
 def get_live_temperature(lat: float, lon: float) -> float:
-    """Fetches live ambient temperature from Open-Meteo with 30-min rounded-coord caching."""
+    """Fetches live temp via WeatherAPI.com (30-min cache), falling back to Open-Meteo then 30.0°C."""
     cache_key = f"weather:{round(lat, 1)}:{round(lon, 1)}"
     cached = _get_cache(cache_key)
     if cached is not None:
         return cached
+
+    if WEATHER_API_KEY:
+        try:
+            url = "https://api.weatherapi.com/v1/current.json"
+            params = {"key": WEATHER_API_KEY, "q": f"{lat},{lon}", "aqi": "no"}
+            resp = requests.get(url, params=params, timeout=6)
+            resp.raise_for_status()
+            temp = float(resp.json()["current"]["temp_c"])
+            _set_cache(cache_key, temp, "weather")
+            return temp
+        except Exception as e:
+            print(f"[Weather] WeatherAPI failed: {e}")
 
     try:
         url = "https://api.open-meteo.com/v1/forecast"
@@ -107,7 +119,7 @@ def get_live_temperature(lat: float, lon: float) -> float:
         _set_cache(cache_key, temp, "weather")
         return temp
     except Exception:
-        return 30.0  # Safe Indian average fallback
+        return 30.0
 
 
 def _get_nearest_town_name(lat: float, lon: float) -> str:
@@ -129,7 +141,6 @@ def _get_nearest_town_name(lat: float, lon: float) -> str:
 
 
 def find_nearby_pitstops(lat: float, lon: float, powertrain_type: str, radius_m: int = 20000):
-    """Finds real EV chargers or fuel pumps within radius_m with caching & deduplication."""
     cache_key = f"poi:{powertrain_type}:{round(lat, 2)}:{round(lon, 2)}"
     cached = _get_cache(cache_key)
     if cached:
