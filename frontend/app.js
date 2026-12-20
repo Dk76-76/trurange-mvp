@@ -1,6 +1,10 @@
 const API_BASE = "https://dk76-76--trurange-api-fastapi-app.us-east.modal.run";
 let allCars = [];
 let routeLayer = null;
+let altRouteLayers = [];
+let currentRouteOptions = [];
+let activeRouteIndex = 0;
+let currentWeatherSegments = [];
 const markersLayer = L.layerGroup();
 
 // Real GPS Live Tracking state
@@ -28,6 +32,26 @@ function stopRouteArrowAnimation() {
   if (btn) btn.innerText = "Play Arrow";
 }
 
+function syncWeatherToProgress(progressRatio) {
+  if (!Array.isArray(currentWeatherSegments) || currentWeatherSegments.length === 0) return;
+  const pct = Math.max(0, Math.min(100, progressRatio * 100));
+  let nearest = currentWeatherSegments[0];
+  let bestDiff = Math.abs(nearest.progress_pct - pct);
+
+  for (const seg of currentWeatherSegments) {
+    const diff = Math.abs(Number(seg.progress_pct) - pct);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      nearest = seg;
+    }
+  }
+
+  const tempEl = document.getElementById("resTemp");
+  if (tempEl && typeof nearest.temp_c === "number") {
+    tempEl.innerText = `${nearest.temp_c} °C`;
+  }
+}
+
 function startRouteArrowAnimation(reset = false) {
   if (!routeLayer) return;
   const coords = routeLayer.getLatLngs();
@@ -48,6 +72,8 @@ function startRouteArrowAnimation(reset = false) {
       iconAnchor: [7, 7],
     });
     routeAnimMarker = L.marker(coords[0], { icon: arrowIcon, zIndexOffset: 900 }).addTo(map);
+  } else {
+    routeAnimMarker.setLatLng(coords[0]);
   }
 
   let lastTs = null;
@@ -57,7 +83,8 @@ function startRouteArrowAnimation(reset = false) {
     if (!routeAnimPlaying) return;
     if (lastTs !== null) {
       const dt = (ts - lastTs) / 1000;
-      routeAnimProgress = (routeAnimProgress + dt * speedIdxPerSec) % (coords.length - 1);
+      const maxSpan = coords.length - 1;
+      routeAnimProgress = (routeAnimProgress + dt * speedIdxPerSec) % maxSpan;
       const i = Math.floor(routeAnimProgress);
       const frac = routeAnimProgress - i;
       const a = coords[i];
@@ -65,6 +92,7 @@ function startRouteArrowAnimation(reset = false) {
       const lat = a.lat + (b.lat - a.lat) * frac;
       const lng = a.lng + (b.lng - a.lng) * frac;
       routeAnimMarker.setLatLng([lat, lng]);
+      syncWeatherToProgress(routeAnimProgress / maxSpan);
     }
     lastTs = ts;
     routeAnimFrameId = requestAnimationFrame(tick);
@@ -255,7 +283,7 @@ function stopLiveLocation() {
   updateLiveStatusUI("GPS Off", false);
 }
 
-// Load 111 Cars
+// Load Cars
 async function loadCars() {
   try {
     const res = await fetch(`${API_BASE}/cars`);
@@ -356,6 +384,7 @@ async function calculateTrip() {
     avg_speed_kmh: parseFloat(document.getElementById("avgSpeed").value),
     ac_on: parseInt(document.getElementById("acOn").value),
     payload_kg: parseFloat(document.getElementById("payloadKg").value),
+    include_alternatives: true,
   };
 
   if (!payload.source_city || !payload.destination_city) {
@@ -396,8 +425,111 @@ async function calculateTrip() {
   }
 }
 
+function renderRouteOptions(data) {
+  altRouteLayers.forEach((layer) => {
+    if (map && map.hasLayer(layer)) map.removeLayer(layer);
+  });
+  altRouteLayers = [];
+
+  const options =
+    Array.isArray(data.route_options) && data.route_options.length > 0
+      ? data.route_options
+      : [
+          {
+            id: "route_1",
+            label: "Primary Route",
+            distance_km: data.route.distance_km,
+            duration_hrs: data.route.driving_duration_hrs,
+            expressway_pct: data.route.expressway_pct ?? 0,
+            path_coordinates: data.route.path_coordinates,
+          },
+        ];
+
+  currentRouteOptions = options;
+  activeRouteIndex = 0;
+
+  options.forEach((opt, idx) => {
+    const isActive = idx === 0;
+    const layer = L.polyline(opt.path_coordinates, {
+      color: isActive ? "#00e5ff" : "#64748b",
+      weight: isActive ? 5 : 4,
+      opacity: isActive ? 0.95 : 0.6,
+      dashArray: isActive ? null : "8, 8",
+    }).addTo(map);
+
+    layer.on("click", () => selectRouteOption(idx, data));
+    altRouteLayers.push(layer);
+  });
+
+  selectRouteOption(0, data, false);
+}
+
+function selectRouteOption(idx, tripData, restartArrow = true) {
+  activeRouteIndex = idx;
+  const selected = currentRouteOptions[idx];
+  if (!selected) return;
+
+  altRouteLayers.forEach((layer, i) => {
+    const isActive = i === idx;
+    layer.setStyle({
+      color: isActive ? "#00e5ff" : "#64748b",
+      weight: isActive ? 5 : 4,
+      opacity: isActive ? 0.95 : 0.55,
+      dashArray: isActive ? null : "8, 8",
+    });
+    if (isActive) layer.bringToFront();
+  });
+
+  routeLayer = altRouteLayers[idx] || routeLayer;
+
+  if (routeLayer) {
+    map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
+    if (restartArrow) startRouteArrowAnimation(true);
+  }
+
+  document.getElementById("resDist").innerText = `${selected.distance_km} km`;
+  document.getElementById("resTime").innerText =
+    `${tripData.route.total_duration_with_stops_hrs} hrs (Drive: ${selected.duration_hrs}h)`;
+
+  const panel = document.getElementById("route-options-panel");
+  const countEl = document.getElementById("route-options-count");
+  const bar = document.getElementById("route-options-bar");
+  if (!bar) return;
+
+  if (panel) panel.style.display = "block";
+  if (countEl) {
+    countEl.textContent = `${currentRouteOptions.length} option${currentRouteOptions.length > 1 ? "s" : ""}`;
+  }
+
+  bar.innerHTML = currentRouteOptions
+    .map(
+      (opt, i) => `
+      <button type="button" class="route-opt-btn ${i === idx ? "active" : ""}" data-route-idx="${i}">
+        <div class="route-opt-title">
+          <span>${escapeHtml(opt.label)}</span>
+          <span class="route-opt-badge">${escapeHtml(opt.expressway_pct)}% Exp</span>
+        </div>
+        <div class="route-opt-meta">
+          <span>${escapeHtml(opt.distance_km)} km</span>
+          <span>•</span>
+          <span>${escapeHtml(opt.duration_hrs)} hrs drive</span>
+        </div>
+      </button>
+    `
+    )
+    .join("");
+
+  bar.querySelectorAll(".route-opt-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetIdx = Number(btn.getAttribute("data-route-idx"));
+      selectRouteOption(targetIdx, tripData, true);
+    });
+  });
+}
+
 function renderResults(data) {
   const { route, range_analysis: ra, pitstop_plan: pp } = data;
+  currentWeatherSegments = Array.isArray(route.weather_segments) ? route.weather_segments : [];
   document.getElementById("resultsPanel").classList.remove("hidden");
 
   // Metrics
@@ -415,21 +547,19 @@ function renderResults(data) {
 
   const imp = ra.impact_breakdown_km;
   const userSpeed = document.getElementById("avgSpeed").value;
+  const verdictText = data.powertrain_verdict ? ` · Verdict: <b>${escapeHtml(data.powertrain_verdict)}</b>` : "";
+  const costText = data.cost_summary ? ` · Est. Total: <b>₹${escapeHtml(data.cost_summary.total_estimated_inr)}</b>` : "";
   document.getElementById("impactBox").innerHTML = `
     <span>AC Impact: <b>${imp.ac_usage} km</b></span>
     <span>Speed (${userSpeed} vs 75 km/h): <b>${imp.speed_vs_75kmh} km</b></span>
     <span>Weather vs 25°C: <b>${imp.weather_vs_25c} km</b></span>
+    ${verdictText}${costText}
   `;
 
-  // Map Rendering
-  if (routeLayer) map.removeLayer(routeLayer);
+  if (routeLayer && map.hasLayer(routeLayer)) map.removeLayer(routeLayer);
   markersLayer.clearLayers();
 
-  routeLayer = L.polyline(route.path_coordinates, {
-    color: "#38BDF8",
-    weight: 4,
-    opacity: 0.9,
-  }).addTo(map);
+  renderRouteOptions(data);
 
   L.circleMarker(route.start_coord, {
     radius: 8, fillColor: "#4ADE80", color: "#111827", weight: 2, fillOpacity: 1,
@@ -446,7 +576,7 @@ function renderResults(data) {
   if (!pp.needs_pitstop) {
     container.innerHTML = `
       <div class="rounded-lg p-3 border border-green-700/50 bg-green-950/30 text-green-300 text-xs sm:text-sm">
-        ✅ Direct trip possible! You can reach <b>${escapeHtml(route.destination)}</b> without stopping.
+        Direct trip possible! You can reach <b>${escapeHtml(route.destination)}</b> without stopping.
       </div>`;
   } else {
     pp.stops.forEach((stop) => {
@@ -462,7 +592,7 @@ function renderResults(data) {
           radius: 9, fillColor: "#FBBF24", color: "#111827", weight: 2, fillOpacity: 1,
         })
           .bindPopup(
-            `<b>Stop ${stop.stop_number} (${stop.at_km} km) · ★ Best Pick:</b><br>${escapeHtml(st.name)}<br>Est. ${stop.estimated_stop_min} min`
+            `<b>Stop ${stop.stop_number} (${stop.at_km} km) · Best Pick:</b><br>${escapeHtml(st.name)}<br>Est. ${stop.estimated_stop_min} min`
           )
           .addTo(markersLayer);
       }
@@ -490,7 +620,7 @@ function renderResults(data) {
           <div class="flex items-center gap-2 flex-wrap">
             <span class="mono font-bold text-amber-400">Stop ${stop.stop_number} · ${stop.at_km} km</span>
             <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] mono">Reserve: ${escapeHtml(reserveApplied)}%</span>
-            ${st ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">★ Best Pick</span>` : ""}
+            ${st ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">Best Pick</span>` : ""}
             ${best ? `<span class="text-[10px] text-gray-500">${escapeHtml(best.reasonText)}</span>` : ""}
           </div>
           <p class="font-semibold text-white mt-0.5">${st ? escapeHtml(st.name) : "Highway Pitstop"}</p>
@@ -503,8 +633,10 @@ function renderResults(data) {
     });
   }
 
-  map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
-  startRouteArrowAnimation(true);
+  if (routeLayer) {
+    map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
+    startRouteArrowAnimation(true);
+  }
 }
 
 loadCars();

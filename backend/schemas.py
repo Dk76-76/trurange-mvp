@@ -19,7 +19,8 @@ class TripPlanRequest(BaseModel):
     avg_speed_kmh: float = Field(default=80.0, ge=30.0, le=140.0)
     ac_on: int = Field(default=1, ge=0, le=1)
     payload_kg: float = Field(default=150.0, ge=50.0, le=600.0)
-    reserve_pct: float = 15.0
+    reserve_pct: float = Field(default=15.0, ge=5.0, le=40.0)
+    include_alternatives: bool = True
 
 class FeedbackRequest(BaseModel):
     car_id: str

@@ -79,9 +79,49 @@ def get_city_coordinates(city_name: str):
     )
 
 
+def _estimate_expressway_pct(route_obj: dict, distance_km: float, duration_hrs: float) -> float:
+    keywords = (
+        "expressway",
+        "expwy",
+        "ne-",
+        "trans-haryana",
+        "delhi-mumbai",
+        "amritsar",
+        "jamnagar",
+        "corridor",
+    )
+    total_dist = 0.0
+    exp_dist = 0.0
+
+    for leg in route_obj.get("legs", []):
+        for step in leg.get("steps", []):
+            step_km = float(step.get("distance", 0.0)) / 1000.0
+            total_dist += step_km
+            name = str(step.get("name", "")).lower()
+            ref = str(step.get("ref", "")).lower()
+            combined = f"{name} {ref}"
+            if any(k in combined for k in keywords):
+                exp_dist += step_km
+
+    if total_dist > 0:
+        return round(min(100.0, max(0.0, (exp_dist / total_dist) * 100.0)), 1)
+
+    avg_speed = distance_km / max(0.1, duration_hrs)
+    if avg_speed >= 82:
+        return 70.0
+    if avg_speed >= 68:
+        return 45.0
+    return 20.0
+
+
 def get_osrm_route(start_lat: float, start_lon: float, end_lat: float, end_lon: float):
     url = f"http://router.project-osrm.org/route/v1/driving/{start_lon},{start_lat};{end_lon},{end_lat}"
-    params = {"overview": "full", "geometries": "geojson"}
+    params = {
+        "overview": "full",
+        "geometries": "geojson",
+        "alternatives": "true",
+        "steps": "true",
+    }
     try:
         resp = requests.get(url, params=params, timeout=12)
         data = resp.json()
@@ -91,11 +131,72 @@ def get_osrm_route(start_lat: float, start_lon: float, end_lat: float, end_lon: 
     if data.get("code") != "Ok" or not data.get("routes"):
         raise HTTPException(status_code=400, detail="Could not calculate driving route between these locations.")
 
-    route = data["routes"][0]
-    distance_km = round(route["distance"] / 1000.0, 1)
-    duration_hrs = round(route["duration"] / 3600.0, 2)
-    full_coords = [[coord[1], coord[0]] for coord in route["geometry"]["coordinates"]]
-    return distance_km, duration_hrs, full_coords
+    routes_out = []
+    for idx, r in enumerate(data["routes"][:3]):
+        dist_km = round(float(r["distance"]) / 1000.0, 1)
+        dur_hrs = round(float(r["duration"]) / 3600.0, 2)
+        coords = [[coord[1], coord[0]] for coord in r["geometry"]["coordinates"]]
+        exp_pct = _estimate_expressway_pct(r, dist_km, dur_hrs)
+
+        step = max(1, len(coords) // 250)
+        slim_coords = coords[::step]
+        if slim_coords[-1] != coords[-1]:
+            slim_coords.append(coords[-1])
+
+        routes_out.append({
+            "id": f"route_{idx + 1}",
+            "label": "Fastest Expressway" if idx == 0 else f"Alternate Corridor {idx}",
+            "distance_km": dist_km,
+            "duration_hrs": dur_hrs,
+            "expressway_pct": exp_pct,
+            "full_coords": coords,
+            "path_coordinates": slim_coords,
+        })
+
+    primary = routes_out[0]
+    return (
+        primary["distance_km"],
+        primary["duration_hrs"],
+        primary["full_coords"],
+        primary["expressway_pct"],
+        routes_out,
+    )
+
+
+def get_route_weather_segments(coords: list, max_points: int = 7) -> list:
+    if not coords:
+        return []
+
+    total_pts = len(coords)
+    count = min(max_points, total_pts)
+    indices = sorted(set(int(round(i * (total_pts - 1) / max(1, count - 1))) for i in range(count)))
+
+    segments = []
+    for pos, idx in enumerate(indices):
+        lat, lon = float(coords[idx][0]), float(coords[idx][1])
+        temp_c = get_live_temperature(lat, lon)
+        progress_pct = round((idx / max(1, total_pts - 1)) * 100.0, 1)
+
+        if temp_c >= 42:
+            heat_level = "extreme_heat"
+            heat_alert = f"Extreme heat ({temp_c} C) - high AC & derating risk"
+        elif temp_c >= 37:
+            heat_level = "high_heat"
+            heat_alert = f"Hot stretch ({temp_c} C) - monitor EV range"
+        else:
+            heat_level = "normal"
+            heat_alert = f"Normal temp ({temp_c} C)"
+
+        segments.append({
+            "segment_index": pos,
+            "progress_pct": progress_pct,
+            "coord": [lat, lon],
+            "temp_c": temp_c,
+            "heat_level": heat_level,
+            "heat_alert": heat_alert,
+        })
+
+    return segments
 
 
 def get_live_temperature(lat: float, lon: float) -> float:

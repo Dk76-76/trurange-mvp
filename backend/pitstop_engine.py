@@ -102,3 +102,116 @@ def plan_sequential_pitstops(
         "reserve_pct": reserve_pct,
         "stops": stops,
     }
+
+def enrich_trip_intelligence(
+    car,
+    distance_km: float,
+    expected_range_km: float,
+    reserve_pct: float,
+    pitstop_plan: dict,
+    max_temp_c: float = 30.0,
+    expressway_pct: float = 0.0,
+    tariff_per_kwh: float = 18.0,
+    fuel_price_inr: float = 102.0,
+) -> dict:
+    powertrain = str(car["powertrain_type"])
+    battery_kwh = float(car.get("battery_kwh", 0) or 0)
+    tank_l = float(car.get("fuel_tank_litres", 0) or 0)
+
+    usable_factor = max(0.35, 1.0 - (float(reserve_pct) / 100.0))
+    safe_leg_km = round(float(expected_range_km) * usable_factor, 1)
+
+    stops = pitstop_plan.get("stops", [])
+    enriched_stops = []
+    gap_alerts = []
+    prev_km = 0.0
+    total_energy_cost = 0.0
+    total_fast_80_min = 0
+    total_topup_min = 0
+
+    for idx, stop in enumerate(stops, start=1):
+        at_km = float(stop.get("at_km", 0.0))
+        leg_km = round(max(0.0, at_km - prev_km), 1)
+        prev_km = at_km
+
+        arr_pct = float(stop.get("arrival_pct", 15.0))
+        refill_pct = float(stop.get("refill_to_pct", 80.0))
+        delta_pct = max(0.0, refill_pct - arr_pct)
+
+        if powertrain == "EV":
+            kwh_added = battery_kwh * (delta_pct / 100.0)
+            stop_cost = round(kwh_added * tariff_per_kwh)
+            fast_pct = max(0.0, min(refill_pct, 80.0) - min(arr_pct, 80.0))
+            topup_pct = max(0.0, refill_pct - max(arr_pct, 80.0))
+            fast_min = int(round((fast_pct / 100.0) * 45))
+            topup_min = int(round((topup_pct / 100.0) * 90))
+        else:
+            litres_added = max(25.0, tank_l) * (delta_pct / 100.0)
+            stop_cost = round(litres_added * fuel_price_inr)
+            fast_min = int(stop.get("estimated_stop_min", 10))
+            topup_min = 0
+
+        total_energy_cost += stop_cost
+        total_fast_80_min += fast_min
+        total_topup_min += topup_min
+
+        gap_risk = leg_km > safe_leg_km
+        if gap_risk:
+            gap_alerts.append({
+                "stop_number": idx,
+                "leg_km": leg_km,
+                "safe_leg_km": safe_leg_km,
+                "message": f"Leg {idx} ({leg_km} km) is above safe reserve limit ({safe_leg_km} km).",
+            })
+
+        enriched_stops.append({
+            **stop,
+            "leg_distance_km": leg_km,
+            "estimated_cost_inr": int(stop_cost),
+            "charging_curve": {
+                "fast_0_to_80_min": fast_min,
+                "topup_80_to_100_min": topup_min,
+            },
+            "gap_risk": gap_risk,
+        })
+
+    final_leg_km = round(max(0.0, float(distance_km) - prev_km), 1)
+    if final_leg_km > safe_leg_km:
+        gap_alerts.append({
+            "stop_number": len(stops) + 1,
+            "leg_km": final_leg_km,
+            "safe_leg_km": safe_leg_km,
+            "message": f"Final stretch ({final_leg_km} km) is above safe reserve limit ({safe_leg_km} km).",
+        })
+
+    if powertrain == "EV":
+        if len(gap_alerts) >= 2 or (expressway_pct >= 65 and max_temp_c >= 40):
+            verdict = "Tight Stops"
+        elif len(gap_alerts) == 1:
+            verdict = "Plan Carefully"
+        else:
+            verdict = "EV Friendly"
+    else:
+        verdict = "Fuel/Diesel Recommended" if expressway_pct >= 60 else "Flexible"
+
+    toll_est_inr = int(round(float(distance_km) * (1.8 if expressway_pct >= 50 else 1.1)))
+
+    return {
+        "stops": enriched_stops,
+        "gap_radar": {
+            "safe_leg_km": safe_leg_km,
+            "alerts_count": len(gap_alerts),
+            "alerts": gap_alerts,
+        },
+        "cost_summary": {
+            "energy_or_fuel_inr": int(round(total_energy_cost)),
+            "estimated_toll_inr": toll_est_inr,
+            "total_estimated_inr": int(round(total_energy_cost + toll_est_inr)),
+        },
+        "charging_breakdown_min": {
+            "fast_0_to_80_min": total_fast_80_min,
+            "topup_80_to_100_min": total_topup_min,
+        },
+        "powertrain_verdict": verdict,
+    }
+
