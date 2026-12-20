@@ -25,7 +25,8 @@ def plan_sequential_pitstops(
     full_coords: list,
     initial_safe_range_km: float,
     full_safe_range_km: float,
-    initial_pct: float
+    initial_pct: float,
+    reserve_pct: float = 15.0,
 ) -> dict:
     """
     Plans 0, 1, or multiple sequential highway pitstops until the destination is safely reachable.
@@ -33,19 +34,24 @@ def plan_sequential_pitstops(
     """
     powertrain = car["powertrain_type"]
     target_refill_pct = 80.0 if powertrain == "EV" else 100.0
-    reserve_pct = 15.0  # Minimum safe arrival reserve buffer
+    reserve_pct = max(5.0, min(40.0, float(reserve_pct)))  # Minimum safe arrival reserve buffer
 
-    if total_distance_km <= initial_safe_range_km:
+    # Scale usable leg range slightly by reserve buffer (15% baseline = 1.0x)
+    reserve_factor = max(0.65, min(1.10, (100.0 - reserve_pct) / 85.0))
+    effective_initial_range_km = round(initial_safe_range_km * reserve_factor, 1)
+
+    if total_distance_km <= effective_initial_range_km:
         return {
             "needs_pitstop": False,
             "total_stops": 0,
             "total_stop_time_min": 0,
-            "stops": []
+            "reserve_pct": reserve_pct,
+            "stops": [],
         }
 
     stops = []
     traveled_km = 0.0
-    current_safe_range_km = initial_safe_range_km
+    current_safe_range_km = effective_initial_range_km
     current_pct = initial_pct
     total_stop_time_min = 0
     max_stops = 8  # Safety guard against infinite loops
@@ -55,7 +61,7 @@ def plan_sequential_pitstops(
         if remaining_km <= current_safe_range_km:
             break
 
-        # Stop slightly before safe_range runs out (at ~85% of current usable safe range)
+        # Stop slightly before safe_range runs out
         leg_distance_km = round(current_safe_range_km * 0.98, 1)
         traveled_km = round(traveled_km + leg_distance_km, 1)
 
@@ -82,16 +88,17 @@ def plan_sequential_pitstops(
             "estimated_stop_min": stop_duration_min,
             "search_coord": stop_coord,
             "primary_station": nearby_stations[0] if nearby_stations else None,
-            "alternatives": nearby_stations[1:] if len(nearby_stations) > 1 else []
+            "alternatives": nearby_stations[1:] if len(nearby_stations) > 1 else [],
         })
 
         # Update available range for next leg after charging/refueling
         current_pct = target_refill_pct
-        current_safe_range_km = round(full_safe_range_km * (target_refill_pct / 100.0), 1)
+        current_safe_range_km = round(full_safe_range_km * (target_refill_pct / 100.0) * reserve_factor, 1)
 
     return {
         "needs_pitstop": len(stops) > 0,
         "total_stops": len(stops),
         "total_stop_time_min": total_stop_time_min,
-        "stops": stops
+        "reserve_pct": reserve_pct,
+        "stops": stops,
     }

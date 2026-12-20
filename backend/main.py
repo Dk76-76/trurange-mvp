@@ -114,7 +114,8 @@ def plan_trip(req: TripPlanRequest):
         full_coords=full_coords,
         initial_safe_range_km=current_insights["safe_usable_range_km"],
         full_safe_range_km=full_insights["safe_usable_range_km"],
-        initial_pct=req.current_pct
+        initial_pct=req.current_pct,
+        reserve_pct=req.reserve_pct
     )
 
     # Downsample route geometry for fast frontend rendering

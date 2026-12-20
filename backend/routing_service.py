@@ -1,9 +1,8 @@
+import math
 import os
 import time
 import requests
 from fastapi import HTTPException
-
-from backend.api_config import WEATHER_API_KEY
 
 WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "").strip()
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
@@ -16,8 +15,6 @@ CACHE_TTL_SECONDS = {
     "pitstops": 43200,
 }
 
-WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "").strip()
-
 
 def _get_cache(key: str):
     entry = _CACHE.get(key)
@@ -29,6 +26,15 @@ def _get_cache(key: str):
 def _set_cache(key: str, value, category: str):
     ttl = CACHE_TTL_SECONDS.get(category, 3600)
     _CACHE[key] = {"value": value, "expires_at": time.time() + ttl}
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(2 * r * math.asin(math.sqrt(a)), 1)
 
 
 def get_city_coordinates(city_name: str):
@@ -140,16 +146,7 @@ def _get_nearest_town_name(lat: float, lon: float) -> str:
         return "Highway Junction"
 
 
-def find_nearby_pitstops(lat: float, lon: float, powertrain_type: str, radius_m: int = 20000):
-    cache_key = f"poi:{powertrain_type}:{round(lat, 2)}:{round(lon, 2)}"
-    cached = _get_cache(cache_key)
-    if cached:
-        return cached
-
-    amenity = "charging_station" if powertrain_type == "EV" else "fuel"
-    default_label = "EV Fast Charging Hub" if powertrain_type == "EV" else "Highway Fuel Station"
-    maps_query = "EV+charging+station" if powertrain_type == "EV" else "petrol+pump"
-
+def _query_overpass(lat: float, lon: float, amenity: str, default_label: str, radius_m: int):
     overpass_query = f"""
     [out:json][timeout:10];
     (
@@ -179,11 +176,14 @@ def find_nearby_pitstops(lat: float, lon: float, powertrain_type: str, radius_m:
                 continue
             seen_coords.add(dedup_key)
 
+            dist_km = _haversine_km(lat, lon, s_lat, s_lon)
             name = tags.get("name") or tags.get("operator") or tags.get("brand") or default_label
             stations.append({
                 "name": name,
                 "operator": tags.get("operator", "OpenStreetMap Directory"),
                 "status": "OSM Listed (Verify Live Availability)",
+                "distance_km": dist_km,
+                "detour_km": dist_km,
                 "lat": s_lat,
                 "lon": s_lon,
                 "google_maps_url": f"https://www.google.com/maps/search/?api=1&query={s_lat},{s_lon}"
@@ -193,16 +193,47 @@ def find_nearby_pitstops(lat: float, lon: float, powertrain_type: str, radius_m:
     except Exception:
         pass
 
+    return stations
+
+
+def find_nearby_pitstops(lat: float, lon: float, powertrain_type: str, radius_m: int = 20000):
+    cache_key = f"poi:{powertrain_type}:{round(lat, 2)}:{round(lon, 2)}"
+    cached = _get_cache(cache_key)
+    if cached:
+        return cached
+
+    amenity = "charging_station" if powertrain_type == "EV" else "fuel"
+    default_label = "EV Fast Charging Hub" if powertrain_type == "EV" else "Highway Fuel Station"
+    maps_query = "EV+charging+station" if powertrain_type == "EV" else "petrol+pump"
+
+    stations = _query_overpass(lat, lon, amenity, default_label, radius_m)
+    if not stations and radius_m < 50000:
+        stations = _query_overpass(lat, lon, amenity, default_label, 50000)
+
     if not stations:
         town = _get_nearest_town_name(lat, lon)
-        stations.append({
-            "name": f"{default_label} — Near {town}",
-            "operator": "TruRange Highway Zone Fallback",
-            "status": "Unverified (Search Nearby on Maps)",
-            "lat": round(lat, 6),
-            "lon": round(lon, 6),
-            "google_maps_url": f"https://www.google.com/maps/search/{maps_query}/@{lat},{lon},13z"
-        })
+        stations = [
+            {
+                "name": f"{default_label} — Near {town}",
+                "operator": "TruRange Highway Zone Fallback",
+                "status": "Unverified (Search Nearby on Maps)",
+                "distance_km": 0.0,
+                "detour_km": 0.0,
+                "lat": round(lat, 6),
+                "lon": round(lon, 6),
+                "google_maps_url": f"https://www.google.com/maps/search/{maps_query}/@{lat},{lon},13z"
+            },
+            {
+                "name": f"Backup Corridor Stop — {town} Bypass",
+                "operator": "TruRange Corridor Fallback",
+                "status": "Unverified (Check Live App)",
+                "distance_km": 5.0,
+                "detour_km": 5.0,
+                "lat": round(lat + 0.02, 6),
+                "lon": round(lon + 0.02, 6),
+                "google_maps_url": f"https://www.google.com/maps/search/{maps_query}/@{lat + 0.02},{lon + 0.02},13z"
+            }
+        ]
 
     _set_cache(cache_key, stations, "pitstops")
     return stations

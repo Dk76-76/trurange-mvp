@@ -24,6 +24,13 @@ markersLayer.addTo(map);
 document.getElementById("currentPct").addEventListener("input", (e) => {
   document.getElementById("pctVal").innerText = `${e.target.value}%`;
 });
+const reserveSlider = document.getElementById("reservePct");
+const reserveVal = document.getElementById("reserveVal");
+if (reserveSlider && reserveVal) {
+  reserveSlider.addEventListener("input", () => {
+    reserveVal.textContent = `${reserveSlider.value}%`;
+  });
+}
 document.getElementById("avgSpeed").addEventListener("input", (e) => {
   document.getElementById("speedVal").innerText = `${e.target.value} km/h`;
 });
@@ -284,6 +291,7 @@ async function calculateTrip() {
     source_city: document.getElementById("sourceCity").value.trim(),
     destination_city: document.getElementById("destCity").value.trim(),
     current_pct: parseFloat(document.getElementById("currentPct").value),
+    reserve_pct: Number(document.getElementById("reservePct")?.value || 15),
     avg_speed_kmh: parseFloat(document.getElementById("avgSpeed").value),
     ac_on: parseInt(document.getElementById("acOn").value),
     payload_kg: parseFloat(document.getElementById("payloadKg").value),
