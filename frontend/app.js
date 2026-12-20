@@ -12,6 +12,67 @@ let isUserDriving = false;
 const LAST_TRIP_KEY = "trurange_last_trip";
 let lastTripContext = null;
 
+// Route arrow animation state
+let routeAnimPlaying = false;
+let routeAnimFrameId = null;
+let routeAnimMarker = null;
+let routeAnimProgress = 0;
+
+function stopRouteArrowAnimation() {
+  routeAnimPlaying = false;
+  if (routeAnimFrameId !== null) {
+    cancelAnimationFrame(routeAnimFrameId);
+    routeAnimFrameId = null;
+  }
+  const btn = document.getElementById("toggleArrowBtn");
+  if (btn) btn.innerText = "Play Arrow";
+}
+
+function startRouteArrowAnimation(reset = false) {
+  if (!routeLayer) return;
+  const coords = routeLayer.getLatLngs();
+  if (!Array.isArray(coords) || coords.length < 2) return;
+
+  if (reset) routeAnimProgress = 0;
+  stopRouteArrowAnimation();
+  routeAnimPlaying = true;
+
+  const btn = document.getElementById("toggleArrowBtn");
+  if (btn) btn.innerText = "Pause Arrow";
+
+  if (!routeAnimMarker) {
+    const arrowIcon = L.divIcon({
+      className: "trurange-route-arrow",
+      html: `<div style="width:14px;height:14px;border-radius:9999px;background:#38bdf8;border:2px solid #ffffff;box-shadow:0 0 10px rgba(56,189,248,0.9);"></div>`,
+      iconSize: [14, 14],
+      iconAnchor: [7, 7],
+    });
+    routeAnimMarker = L.marker(coords[0], { icon: arrowIcon, zIndexOffset: 900 }).addTo(map);
+  }
+
+  let lastTs = null;
+  const speedIdxPerSec = Math.max(18, coords.length / 10);
+
+  function tick(ts) {
+    if (!routeAnimPlaying) return;
+    if (lastTs !== null) {
+      const dt = (ts - lastTs) / 1000;
+      routeAnimProgress = (routeAnimProgress + dt * speedIdxPerSec) % (coords.length - 1);
+      const i = Math.floor(routeAnimProgress);
+      const frac = routeAnimProgress - i;
+      const a = coords[i];
+      const b = coords[i + 1];
+      const lat = a.lat + (b.lat - a.lat) * frac;
+      const lng = a.lng + (b.lng - a.lng) * frac;
+      routeAnimMarker.setLatLng([lat, lng]);
+    }
+    lastTs = ts;
+    routeAnimFrameId = requestAnimationFrame(tick);
+  }
+
+  routeAnimFrameId = requestAnimationFrame(tick);
+}
+
 // Initialize Map
 const map = L.map("map").setView([22.5, 75.5], 5);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -391,6 +452,11 @@ function renderResults(data) {
     pp.stops.forEach((stop) => {
       const best = getBestStation(stop);
       const st = best ? best.station : stop.primary_station;
+      const reserveApplied = pp.reserve_pct ?? Number(document.getElementById("reservePct")?.value || 15);
+      const alts = Array.isArray(stop.alternatives)
+        ? stop.alternatives.filter((a) => !st || a.name !== st.name)
+        : [];
+
       if (st) {
         L.circleMarker([st.lat, st.lon], {
           radius: 9, fillColor: "#FBBF24", color: "#111827", weight: 2, fillOpacity: 1,
@@ -401,17 +467,35 @@ function renderResults(data) {
           .addTo(markersLayer);
       }
 
+      const altHtml = alts.length
+        ? `<details class="mt-2">
+            <summary class="cursor-pointer text-[11px] text-sky-300 hover:text-sky-200 select-none">
+              View ${alts.length} backup station${alts.length > 1 ? "s" : ""}
+            </summary>
+            <div class="mt-1.5 space-y-1 pl-2 border-l border-gray-800">
+              ${alts.map((alt) => `
+                <div class="flex items-center justify-between gap-2 text-[11px] text-gray-300">
+                  <span>${escapeHtml(alt.name)} · ${escapeHtml(alt.distance_km ?? alt.detour_km ?? "-")} km</span>
+                  ${alt.google_maps_url ? `<a href="${escapeHtml(alt.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="text-amber-300 hover:underline shrink-0">Maps ↗</a>` : ""}
+                </div>
+              `).join("")}
+            </div>
+          </details>`
+        : "";
+
       const card = document.createElement("div");
       card.className = "rounded-lg p-3 border border-gray-800 bg-gray-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs";
       card.innerHTML = `
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span class="mono font-bold text-amber-400">Stop ${stop.stop_number} · ${stop.at_km} km</span>
+            <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] mono">Reserve: ${escapeHtml(reserveApplied)}%</span>
             ${st ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">★ Best Pick</span>` : ""}
             ${best ? `<span class="text-[10px] text-gray-500">${escapeHtml(best.reasonText)}</span>` : ""}
           </div>
           <p class="font-semibold text-white mt-0.5">${st ? escapeHtml(st.name) : "Highway Pitstop"}</p>
           <p class="text-gray-400">Arrive: ${stop.arrival_pct}% → Charge to ${stop.refill_to_pct}% (~${stop.estimated_stop_min} min) · ${st ? escapeHtml(st.status) : ""}</p>
+          ${altHtml}
         </div>
         ${st ? `<a href="${escapeHtml(st.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded bg-amber-400 text-gray-950 font-bold text-center shrink-0 hover:bg-amber-300">Maps ↗</a>` : ""}
       `;
@@ -420,6 +504,7 @@ function renderResults(data) {
   }
 
   map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
+  startRouteArrowAnimation(true);
 }
 
 loadCars();

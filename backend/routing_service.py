@@ -99,7 +99,7 @@ def get_osrm_route(start_lat: float, start_lon: float, end_lat: float, end_lon: 
 
 
 def get_live_temperature(lat: float, lon: float) -> float:
-    """Fetches live temp via WeatherAPI.com (30-min cache), falling back to Open-Meteo then 30.0°C."""
+    """Fetches live temp via WeatherAPI.com (30-min cache), falling back to Open-Meteo then 30.0 C."""
     cache_key = f"weather:{round(lat, 1)}:{round(lon, 1)}"
     cached = _get_cache(cache_key)
     if cached is not None:
@@ -214,7 +214,7 @@ def find_nearby_pitstops(lat: float, lon: float, powertrain_type: str, radius_m:
         town = _get_nearest_town_name(lat, lon)
         stations = [
             {
-                "name": f"{default_label} — Near {town}",
+                "name": f"{default_label} - Near {town}",
                 "operator": "TruRange Highway Zone Fallback",
                 "status": "Unverified (Search Nearby on Maps)",
                 "distance_km": 0.0,
@@ -224,7 +224,7 @@ def find_nearby_pitstops(lat: float, lon: float, powertrain_type: str, radius_m:
                 "google_maps_url": f"https://www.google.com/maps/search/{maps_query}/@{lat},{lon},13z"
             },
             {
-                "name": f"Backup Corridor Stop — {town} Bypass",
+                "name": f"Backup Corridor Stop - {town} Bypass",
                 "operator": "TruRange Corridor Fallback",
                 "status": "Unverified (Check Live App)",
                 "distance_km": 5.0,
