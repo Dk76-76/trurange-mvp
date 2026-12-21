@@ -2,6 +2,7 @@ import csv
 import os
 from datetime import datetime
 
+import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -17,6 +18,8 @@ from backend.routing_service import (
 from backend.schemas import FeedbackRequest, RangeRequest, TripPlanRequest
 from backend.supabase_client import insert_row
 
+ELEVATION_API = "https://api.open-meteo.com/v1/elevation"
+
 app = FastAPI(
     title="TruRange API",
     description="Modular Real-World EV & Fuel Range Intelligence Engine",
@@ -30,6 +33,105 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _sample_coords(coords: list, max_points: int = 45) -> list:
+    if not coords or len(coords) <= max_points:
+        return list(coords or [])
+    step = (len(coords) - 1) / (max_points - 1)
+    return [coords[int(round(i * step))] for i in range(max_points)]
+
+
+def analyze_route_elevation(
+    path_coordinates: list,
+    vehicle_weight_kg: float,
+    powertrain_type: str,
+    base_expected_km: float,
+) -> dict:
+    sampled = _sample_coords(path_coordinates, max_points=45)
+    if len(sampled) < 2:
+        return {
+            "available": False,
+            "elevation_gain_m": 0.0,
+            "elevation_loss_m": 0.0,
+            "max_altitude_m": 0.0,
+            "impact_km": 0.0,
+            "steep_climb_warning": False,
+            "recommended_extra_reserve_pct": 0,
+            "profile": [],
+        }
+
+    lats = ",".join(f"{float(pt[0]):.5f}" for pt in sampled)
+    lons = ",".join(f"{float(pt[1]):.5f}" for pt in sampled)
+
+    elevations = []
+    try:
+        resp = requests.get(
+            ELEVATION_API,
+            params={"latitude": lats, "longitude": lons},
+            timeout=8,
+        )
+        resp.raise_for_status()
+        raw_elev = (resp.json() or {}).get("elevation") or []
+        elevations = [float(x) for x in raw_elev if x is not None]
+    except Exception:
+        elevations = []
+
+    if len(elevations) != len(sampled):
+        return {
+            "available": False,
+            "elevation_gain_m": 0.0,
+            "elevation_loss_m": 0.0,
+            "max_altitude_m": 0.0,
+            "impact_km": 0.0,
+            "steep_climb_warning": False,
+            "recommended_extra_reserve_pct": 0,
+            "profile": [],
+        }
+
+    gain_m = 0.0
+    loss_m = 0.0
+    for i in range(1, len(elevations)):
+        diff = elevations[i] - elevations[i - 1]
+        if diff > 0:
+            gain_m += diff
+        else:
+            loss_m += abs(diff)
+
+    g = 9.81
+    climb_energy_kwh = (vehicle_weight_kg * g * gain_m) / 3_600_000.0
+    pt = str(powertrain_type or "").upper()
+    regen_factor = 0.35 if pt == "EV" else (0.12 if pt == "HYBRID" else 0.0)
+    descent_recovery_kwh = ((vehicle_weight_kg * g * loss_m) / 3_600_000.0) * regen_factor
+    net_extra_kwh = max(0.0, climb_energy_kwh - descent_recovery_kwh)
+
+    km_per_kwh = 5.2 if pt == "EV" else 11.0
+    raw_loss_km = net_extra_kwh * km_per_kwh
+    impact_km = -round(min(raw_loss_km, max(10.0, base_expected_km * 0.35)), 1)
+
+    max_alt = round(max(elevations), 1)
+    steep_warning = gain_m >= 500.0 or abs(impact_km) >= 18.0
+    extra_reserve = 12 if gain_m >= 900.0 else (7 if steep_warning else 0)
+
+    profile = [
+        {
+            "lat": round(float(sampled[i][0]), 5),
+            "lon": round(float(sampled[i][1]), 5),
+            "elevation_m": round(elevations[i], 1),
+        }
+        for i in range(len(elevations))
+    ]
+
+    return {
+        "available": True,
+        "elevation_gain_m": round(gain_m, 1),
+        "elevation_loss_m": round(loss_m, 1),
+        "max_altitude_m": max_alt,
+        "impact_km": impact_km,
+        "steep_climb_warning": steep_warning,
+        "recommended_extra_reserve_pct": extra_reserve,
+        "profile": profile,
+    }
 
 
 @app.get("/")
@@ -76,7 +178,7 @@ def predict_range(req: RangeRequest):
 
 @app.post("/plan-trip")
 def plan_trip(req: TripPlanRequest):
-    """Plans a full highway trip with live weather, ML range band, and sequential multi-stop pitstops."""
+    """Plans a full highway trip with live weather, ML range band, elevation impact, and sequential multi-stop pitstops."""
     car = get_car_by_id(req.car_id)
     if car is None:
         raise HTTPException(status_code=404, detail="Car ID not found.")
@@ -120,6 +222,38 @@ def plan_trip(req: TripPlanRequest):
         payload_kg=req.payload_kg,
         elevation_gain_m_per_km=1.5,
     )
+
+    # 4b. Route elevation analysis (ghat climb & regen recovery)
+    curb_weight_kg = float(car.get("curb_weight_kg", 1550) if hasattr(car, "get") else 1550)
+    elevation_info = analyze_route_elevation(
+        path_coordinates=full_coords,
+        vehicle_weight_kg=curb_weight_kg + float(req.payload_kg),
+        powertrain_type=car["powertrain_type"],
+        base_expected_km=current_insights["expected_km"],
+    )
+
+    if elevation_info["available"]:
+        breakdown = current_insights.setdefault("impact_breakdown_km", {})
+        breakdown["elevation_ghat"] = elevation_info["impact_km"]
+        current_insights["expected_km"] = max(
+            40.0,
+            round(float(current_insights["expected_km"]) + float(elevation_info["impact_km"]), 1),
+        )
+        band = current_insights.get("range_band_km") or {}
+        spread = max(
+            15.0,
+            (float(band.get("optimistic", current_insights["expected_km"] + 20))
+             - float(band.get("conservative", current_insights["expected_km"] - 20)))
+            / 2.0,
+        )
+        band["conservative"] = round(current_insights["expected_km"] - spread, 1)
+        band["optimistic"] = round(current_insights["expected_km"] + spread, 1)
+        current_insights["range_band_km"] = band
+
+        usable = float(current_insights.get("safe_usable_range_km", current_insights["expected_km"]))
+        current_insights["safe_usable_range_km"] = max(
+            30.0, round(usable + float(elevation_info["impact_km"]), 1)
+        )
 
     # 5. Run sequential multi-stop pitstop engine
     pitstop_plan = plan_sequential_pitstops(
@@ -175,6 +309,7 @@ def plan_trip(req: TripPlanRequest):
         "gap_radar": intel["gap_radar"],
         "cost_summary": intel["cost_summary"],
         "charging_breakdown_min": intel["charging_breakdown_min"],
+        "elevation_analysis": elevation_info,
         "route_options": options_for_response,
         "route": {
             "source": start_full.split(",")[0],
