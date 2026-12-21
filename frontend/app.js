@@ -146,7 +146,7 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-  }
+}
 
 function formatElevationBadge(tripData) {
   const elev = tripData?.elevation_analysis;
@@ -692,7 +692,7 @@ function syncRouteCostSummary(selected, tripData) {
   const verdictText = tripData.powertrain_verdict
     ? ` · Verdict: <b>${escapeHtml(tripData.powertrain_verdict)}</b>`
     : "";
- const elevBadge = formatElevationBadge(tripData);
+  const elevBadge = formatElevationBadge(tripData);
 
   impactBox.innerHTML = `
     <span>AC Impact: <b>${escapeHtml(imp.ac_usage)} km</b></span>
@@ -1325,6 +1325,7 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
     btn.innerText = "Submit";
   }
 });
+
 // --- Incident Reporting Pins (Charger Down / Roadblock / Hazard) ---
 const INCIDENTS_CACHE_KEY = "trurange_incidents_cache";
 let mapPickTarget = null; // "sourceCity" | "destCity" | null
@@ -1394,26 +1395,53 @@ async function syncRouteIncidents(tripData) {
     }
   }
 
+  const nowMs = Date.now();
   const nearRoute = coords.length
-    ? saved.filter((inc) => pointToRouteDistanceKm(inc.lat, inc.lon, coords) <= 8)
+    ? saved.filter((inc) => {
+        if (inc.status === "resolved") return false;
+        if (inc.expires_at && Date.parse(inc.expires_at) <= nowMs) return false;
+        return pointToRouteDistanceKm(inc.lat, inc.lon, coords) <= 8;
+      })
     : saved;
 
   nearRoute.forEach(renderIncidentPin);
 }
 
-function setIncidentMode(active) {
-  incidentMode = active;
-  const btn = document.getElementById("reportIncidentBtn");
-  function startMapPick(target) {
+function resetMapPickButtons() {
+  const startBtn = document.getElementById("pickStartMapBtn");
+  const destBtn = document.getElementById("pickDestMapBtn");
+  if (startBtn) startBtn.textContent = "On map";
+  if (destBtn) destBtn.textContent = "On map";
+}
+
+function startMapPick(target) {
   incidentMode = false;
   mapPickTarget = target;
+  resetMapPickButtons();
+
+  const incBtn = document.getElementById("reportIncidentBtn");
+  if (incBtn) {
+    incBtn.textContent = "Report Incident";
+    incBtn.classList.remove("bg-amber-500", "text-slate-950");
+  }
+
   if (map) map.getContainer().style.cursor = "crosshair";
-  const btn = document.getElementById("pickDestMapBtn");
-  if (btn) btn.textContent = target === "sourceCity" ? "Tap Map for Start..." : "Tap Map for Dest...";
+  const activeBtn = document.getElementById(
+    target === "sourceCity" ? "pickStartMapBtn" : "pickDestMapBtn"
+  );
+  if (activeBtn) activeBtn.textContent = "Tap map...";
 }
 
 document.getElementById("pickStartMapBtn")?.addEventListener("click", () => startMapPick("sourceCity"));
 document.getElementById("pickDestMapBtn")?.addEventListener("click", () => startMapPick("destCity"));
+
+function setIncidentMode(active) {
+  incidentMode = active;
+  if (active) {
+    mapPickTarget = null;
+    resetMapPickButtons();
+  }
+  const btn = document.getElementById("reportIncidentBtn");
   if (btn) {
     btn.textContent = active ? "Tap Map to Drop Pin (Cancel)" : "Report Incident";
     btn.classList.toggle("bg-amber-500", active);
@@ -1448,9 +1476,8 @@ map.on("click", async (e) => {
       .addTo(markersLayer);
 
     mapPickTarget = null;
+    resetMapPickButtons();
     if (map) map.getContainer().style.cursor = "";
-    const statusBtn = document.getElementById("pickDestMapBtn");
-    if (statusBtn) statusBtn.textContent = "Pick on Map";
     return;
   }
 
@@ -1510,7 +1537,6 @@ function computeRemainingDistanceKm(userLat, userLon) {
     }
   }
 
-  // Remaining route polyline distance from nearest point to destination
   let remM = 0;
   for (let i = nearestIdx; i < coords.length - 1; i++) {
     remM += distanceMeters(coords[i][0], coords[i][1], coords[i + 1][0], coords[i + 1][1]);
