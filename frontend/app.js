@@ -118,6 +118,8 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 markersLayer.addTo(map);
 
+const routeIncidentsLayer = L.layerGroup().addTo(map);
+
 // Slider UI listeners
 document.getElementById("currentPct")?.addEventListener("input", (e) => {
   const el = document.getElementById("pctVal");
@@ -1325,7 +1327,6 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
 });
 // --- Incident Reporting Pins (Charger Down / Roadblock / Hazard) ---
 const INCIDENTS_CACHE_KEY = "trurange_incidents_cache";
-const routeIncidentsLayer = L.layerGroup().addTo(map);
 let incidentMode = false;
 
 const INCIDENT_META = {
