@@ -59,6 +59,7 @@ function syncWeatherToProgress(progressRatio) {
     tempEl.innerText = `${nearest.temp_c} °C`;
   }
   syncCockpitOverlay();
+  syncRouteIncidents(data);
 }
 
 function startRouteArrowAnimation(reset = false) {
@@ -1211,6 +1212,7 @@ function renderResults(data) {
   };
   syncPitstopsForRoute(activeRouteIndex, activeOpt, data);
   syncCockpitOverlay(data);
+  syncRouteIncidents(data);
 
   if (routeLayer) {
     map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
@@ -1353,76 +1355,71 @@ function renderIncidentPin(inc) {
     .addTo(incidentsLayer);
 }
 
-async function loadIncidents() {
-  incidentsLayer.clearLayers();
-  let list = [];
+const routeIncidentsLayer = L.layerGroup().addTo(map);
+
+function renderIncidentPin(inc) {
+  const meta = INCIDENT_META[inc.type] || INCIDENT_META.hazard;
+  const icon = L.divIcon({
+    className: "trurange-incident-pin",
+    html: `<div style="width:24px;height:24px;border-radius:9999px;background:${meta.color};color:#0b1120;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 0 10px ${meta.color};">${meta.emoji}</div>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+  });
+
+  L.marker([inc.lat, inc.lon], { icon, zIndexOffset: 950 })
+    .bindPopup(
+      `<b>${escapeHtml(meta.title || meta.label)}</b>` +
+        (inc.note ? `<br>${escapeHtml(inc.note)}` : "") +
+        (inc.city ? `<br><span style="opacity:.8">${escapeHtml(inc.city)}</span>` : "") +
+        (inc.timestamp ? `<br><span style="font-size:10px;opacity:.65">${escapeHtml(inc.timestamp)}</span>` : "")
+    )
+    .addTo(routeIncidentsLayer);
+}
+
+function pointToRouteDistanceKm(lat, lon, coords) {
+  if (!Array.isArray(coords) || coords.length === 0) return 0;
+  let minKm = Infinity;
+  const step = Math.max(1, Math.floor(coords.length / 80));
+  for (let i = 0; i < coords.length; i += step) {
+    const pt = coords[i];
+    if (!Array.isArray(pt) || pt.length < 2) continue;
+    const d = distanceMeters(lat, lon, pt[0], pt[1]) / 1000;
+    if (d < minKm) minKm = d;
+  }
+  return minKm;
+}
+
+async function syncRouteIncidents(tripData) {
+  routeIncidentsLayer.clearLayers();
+  const coords = tripData?.route?.path_coordinates || [];
+
+  const autoList = Array.isArray(tripData?.corridor_incidents) ? tripData.corridor_incidents : [];
+  autoList.forEach((inc) => {
+    if (typeof inc.lat !== "number" || typeof inc.lon !== "number") return;
+    renderIncidentPin({ ...inc, timestamp: "Auto Route Alert" });
+  });
+
+  let saved = [];
   try {
     const res = await fetch(`${API_BASE}/incidents`);
     if (res.ok) {
       const data = await res.json();
-      list = Array.isArray(data.incidents) ? data.incidents : [];
-      localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(list));
+      saved = Array.isArray(data.incidents) ? data.incidents : [];
+      localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(saved));
     }
   } catch {
     try {
-      list = JSON.parse(localStorage.getItem(INCIDENTS_CACHE_KEY) || "[]");
+      saved = JSON.parse(localStorage.getItem(INCIDENTS_CACHE_KEY) || "[]");
     } catch {
-      list = [];
+      saved = [];
     }
   }
-  list.forEach(renderIncidentPin);
+
+  const nearRoute = coords.length
+    ? saved.filter((inc) => pointToRouteDistanceKm(inc.lat, inc.lon, coords) <= 8)
+    : saved;
+
+  nearRoute.forEach(renderIncidentPin);
 }
-
-function setIncidentMode(active) {
-  incidentMode = active;
-  const btn = document.getElementById("reportIncidentBtn");
-  if (btn) {
-    btn.textContent = active ? "Tap Map to Drop Pin (Cancel)" : "Report Incident";
-    btn.classList.toggle("bg-amber-500", active);
-    btn.classList.toggle("text-slate-950", active);
-  }
-  if (map) {
-    map.getContainer().style.cursor = active ? "crosshair" : "";
-  }
-}
-
-document.getElementById("reportIncidentBtn")?.addEventListener("click", () => {
-  setIncidentMode(!incidentMode);
-});
-
-map.on("click", async (e) => {
-  if (!incidentMode) return;
-  setIncidentMode(false);
-
-  const type = (
-    prompt("Type:\n1 = charger_down\n2 = roadblock\n3 = hazard", "1") || "1"
-  ).trim();
-  const typeMap = { "1": "charger_down", "2": "roadblock", "3": "hazard" };
-  const resolvedType = typeMap[type] || (INCIDENT_META[type] ? type : "hazard");
-  const note = (prompt("Short note (optional, e.g., Tata charger offline):") || "").trim();
-
-  const payload = {
-    type: resolvedType,
-    lat: Number(e.latlng.lat.toFixed(5)),
-    lon: Number(e.latlng.lng.toFixed(5)),
-    note,
-    city: document.getElementById("destCity")?.value?.trim() || "",
-  };
-
-  renderIncidentPin({ ...payload, timestamp: new Date().toISOString().slice(0, 19) });
-
-  try {
-    await fetch(`${API_BASE}/incidents`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const cached = JSON.parse(localStorage.getItem(INCIDENTS_CACHE_KEY) || "[]");
-    cached.push({ ...payload, timestamp: new Date().toISOString().slice(0, 19) });
-    localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(cached));
-  } catch (err) {
-    console.warn("Incident saved on map only (API offline):", err);
-  }
-});
 
 loadIncidents();

@@ -310,6 +310,16 @@ def plan_trip(req: TripPlanRequest):
         "cost_summary": intel["cost_summary"],
         "charging_breakdown_min": intel["charging_breakdown_min"],
         "elevation_analysis": elevation_info,
+        "corridor_incidents": [
+            {
+                "type": "roadblock" if elevation_info.get("steep_climb_warning") else "hazard",
+                "title": "Steep Ghat / Climb Advisory" if elevation_info.get("steep_climb_warning") else "Highway Corridor Watch",
+                "lat": elevation_info["profile"][len(elevation_info["profile"]) // 2]["lat"],
+                "lon": elevation_info["profile"][len(elevation_info["profile"]) // 2]["lon"],
+                "note": f"Gain +{elevation_info.get('elevation_gain_m', 0)}m · Extra reserve +{elevation_info.get('recommended_extra_reserve_pct', 0)}%",
+                "auto": True,
+            }
+        ] if elevation_info.get("available") and elevation_info.get("profile") else [],
         "route_options": options_for_response,
         "route": {
             "source": start_full.split(",")[0],
