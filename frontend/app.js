@@ -111,12 +111,11 @@ function startRouteArrowAnimation(reset = false) {
 }
 
 // Initialize Map
-const map = L.map("map").setView([22.5, 75.5], 5);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  attribution: "&copy; OpenStreetMap contributors",
-  maxZoom: 19,
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+  attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+  subdomains: "abcd",
+  maxZoom: 20,
 }).addTo(map);
-markersLayer.addTo(map);
 
 const routeIncidentsLayer = L.layerGroup().addTo(map);
 
@@ -1586,3 +1585,43 @@ function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
     cockpitTitle.textContent = `${latestTripData.route.source} → ${latestTripData.route.destination} (${roundedKm} km left)`;
   }
 }
+
+// --- Re-center to Live GPS ---
+document.getElementById("recenterGpsBtn")?.addEventListener("click", () => {
+  if (lastGpsPoint && map) {
+    map.setView([lastGpsPoint.lat, lastGpsPoint.lon], 16, { animate: true });
+  } else {
+    startLiveLocation();
+  }
+});
+
+// --- Screen Wake Lock (Keep mobile screen ON while driving) ---
+let wakeLockSentinel = null;
+
+async function requestScreenWakeLock() {
+  try {
+    if ("wakeLock" in navigator && !wakeLockSentinel) {
+      wakeLockSentinel = await navigator.wakeLock.request("screen");
+      wakeLockSentinel.addEventListener("release", () => {
+        wakeLockSentinel = null;
+      });
+    }
+  } catch (err) {
+    console.warn("Wake Lock not available:", err);
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && isCockpitMode) {
+    requestScreenWakeLock();
+  }
+});
+
+document.getElementById("toggleCockpitBtn")?.addEventListener("click", () => {
+  if (isCockpitMode) {
+    requestScreenWakeLock();
+  } else if (wakeLockSentinel) {
+    wakeLockSentinel.release().catch(() => {});
+    wakeLockSentinel = null;
+  }
+});
