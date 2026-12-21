@@ -7,6 +7,7 @@ let activeRouteIndex = 0;
 let currentWeatherSegments = [];
 let latestTripData = null;
 let activeDrawerCoord = null;
+let isCockpitMode = false;
 const markersLayer = L.layerGroup();
 
 // Real GPS Live Tracking state
@@ -288,6 +289,8 @@ function stopLiveLocation() {
   }
   updateLiveStatusUI("GPS Off", false);
 }
+
+// --- Brand-Sorted Single-Dropdown Car Combobox ---
 function compareCarsBrandSorted(a, b) {
   const brandCmp = String(a.brand || "").localeCompare(String(b.brand || ""), undefined, {
     sensitivity: "base",
@@ -304,174 +307,240 @@ function compareCarsBrandSorted(a, b) {
   });
 }
 
-function renderCarOptions(query = "", preferredCarId = null) {
-  const select = document.getElementById("carSelect");
-  if (!select) return;
+function setCarMenuOpen(open) {
+  const menu = document.getElementById("carDropdownMenu");
+  const searchInput = document.getElementById("carSearchInput");
+  if (!menu) return;
+  menu.classList.toggle("hidden", !open);
+  if (open && searchInput) {
+    setTimeout(() => searchInput.focus(), 40);
+  }
+}
+
+function selectCarById(carId, closeMenu = true) {
+  const hiddenInput = document.getElementById("carSelect");
+  const labelEl = document.getElementById("carDropdownLabel");
+  const car = allCars.find((c) => c.car_id === carId) || allCars[0];
+  if (!car) return;
+
+  if (hiddenInput) hiddenInput.value = car.car_id;
+  if (labelEl) labelEl.textContent = `${car.brand} ${car.model} — ${car.variant}`;
+  updateCarBadge();
+  if (closeMenu) setCarMenuOpen(false);
+}
+
+function renderCarDropdownList(query = "") {
+  const listEl = document.getElementById("carOptionsList");
+  const selectedId = document.getElementById("carSelect")?.value || "EV02";
+  if (!listEl) return;
 
   const q = String(query || "").trim().toLowerCase();
-  const previousSelected = preferredCarId || select.value || "EV02";
-
   const filtered = allCars.filter((car) => {
     if (!q) return true;
     const hay = `${car.brand || ""} ${car.model || ""} ${car.variant || ""} ${car.powertrain_type || ""}`.toLowerCase();
     return hay.includes(q);
   });
 
-  select.innerHTML = "";
-
   if (filtered.length === 0) {
-    const opt = document.createElement("option");
-    opt.value = "";
-    opt.textContent = `No vehicles found for "${query}"`;
-    select.appendChild(opt);
-    updateCarBadge();
+    listEl.innerHTML = `<div class="px-3 py-3 text-xs text-slate-400">No vehicles found for "${escapeHtml(query)}"</div>`;
     return;
   }
 
+  let html = "";
   ["EV", "Hybrid", "Petrol", "Diesel"].forEach((type) => {
     const groupCars = filtered
       .filter((c) => c.powertrain_type === type)
       .sort(compareCarsBrandSorted);
 
-    if (groupCars.length > 0) {
-      const optgroup = document.createElement("optgroup");
-      optgroup.label = `${type} (${groupCars.length})`;
-      groupCars.forEach((car) => {
-        const opt = document.createElement("option");
-        opt.value = car.car_id;
-        opt.textContent = `${car.brand} ${car.model} — ${car.variant}`;
-        if (car.car_id === previousSelected) opt.selected = true;
-        optgroup.appendChild(opt);
-      });
-      select.appendChild(optgroup);
-    }
+    if (groupCars.length === 0) return;
+
+    html += `<div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-cyan-400 bg-slate-900/90 sticky top-0">${type} (${groupCars.length})</div>`;
+    groupCars.forEach((car) => {
+      const isActive = car.car_id === selectedId;
+      html += `
+        <button type="button" data-car-id="${escapeHtml(car.car_id)}"
+          class="w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-900 cursor-pointer ${
+            isActive ? "bg-cyan-500/15 text-cyan-200 font-semibold" : "text-slate-200"
+          }">
+          <span class="truncate">${escapeHtml(car.brand)} ${escapeHtml(car.model)} — ${escapeHtml(car.variant)}</span>
+          <span class="text-[10px] text-slate-400 mono shrink-0">${escapeHtml(car.total_claimed_range_km)} km</span>
+        </button>
+      `;
+    });
   });
 
-  if (!select.value && select.options.length > 0) {
-    select.selectedIndex = 0;
-  }
-  updateCarBadge();
+  listEl.innerHTML = html;
+  listEl.querySelectorAll("[data-car-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectCarById(btn.getAttribute("data-car-id"), true);
+    });
+  });
 }
 
 async function loadCars() {
+  const labelEl = document.getElementById("carDropdownLabel");
   try {
     const res = await fetch(`${API_BASE}/cars`);
     const data = await res.json();
     allCars = Array.isArray(data.cars) ? [...data.cars].sort(compareCarsBrandSorted) : [];
 
-    const select = document.getElementById("carSelect");
-    const searchInput = document.getElementById("carSearchInput");
+    const initialId = allCars.some((c) => c.car_id === "EV02") ? "EV02" : allCars[0]?.car_id;
+    if (initialId) selectCarById(initialId, false);
+    renderCarDropdownList("");
 
-    renderCarOptions("", "EV02");
+    document.getElementById("carDropdownBtn")?.addEventListener("click", () => {
+      const isHidden = document.getElementById("carDropdownMenu")?.classList.contains("hidden");
+      setCarMenuOpen(Boolean(isHidden));
+    });
 
-    select?.addEventListener("change", updateCarBadge);
-    searchInput?.addEventListener("input", (e) => {
-      renderCarOptions(e.target.value, select?.value);
+    document.getElementById("carSearchInput")?.addEventListener("input", (e) => {
+      renderCarDropdownList(e.target.value);
+    });
+
+    document.addEventListener("click", (e) => {
+      const wrapper = document.getElementById("carDropdownWrapper");
+      if (wrapper && !wrapper.contains(e.target)) {
+        setCarMenuOpen(false);
+      }
     });
   } catch (err) {
-    const select = document.getElementById("carSelect");
-    if (select) {
-      select.innerHTML = `<option>Backend Offline — Check API</option>`;
-    }
-  }
-}
-
-function compareCarsBrandSorted(a, b) {
-  const brandCmp = String(a.brand || "").localeCompare(String(b.brand || ""), undefined, {
-    sensitivity: "base",
-  });
-  if (brandCmp !== 0) return brandCmp;
-
-  const modelCmp = String(a.model || "").localeCompare(String(b.model || ""), undefined, {
-    sensitivity: "base",
-  });
-  if (modelCmp !== 0) return modelCmp;
-
-  return String(a.variant || "").localeCompare(String(b.variant || ""), undefined, {
-    sensitivity: "base",
-  });
-}
-
-function renderCarOptions(query = "", preferredCarId = null) {
-  const select = document.getElementById("carSelect");
-  if (!select) return;
-
-  const q = String(query || "").trim().toLowerCase();
-  const previousSelected = preferredCarId || select.value || "EV02";
-
-  const filtered = allCars.filter((car) => {
-    if (!q) return true;
-    const hay = `${car.brand || ""} ${car.model || ""} ${car.variant || ""} ${car.powertrain_type || ""}`.toLowerCase();
-    return hay.includes(q);
-  });
-
-  select.innerHTML = "";
-
-  if (filtered.length === 0) {
-    const opt = document.createElement("option");
-    opt.value = "";
-    opt.textContent = `No vehicles found for "${query}"`;
-    select.appendChild(opt);
-    updateCarBadge();
-    return;
-  }
-
-  ["EV", "Hybrid", "Petrol", "Diesel"].forEach((type) => {
-    const groupCars = filtered
-      .filter((c) => c.powertrain_type === type)
-      .sort(compareCarsBrandSorted);
-
-    if (groupCars.length > 0) {
-      const optgroup = document.createElement("optgroup");
-      optgroup.label = `${type} (${groupCars.length})`;
-      groupCars.forEach((car) => {
-        const opt = document.createElement("option");
-        opt.value = car.car_id;
-        opt.textContent = `${car.brand} ${car.model} — ${car.variant}`;
-        if (car.car_id === previousSelected) opt.selected = true;
-        optgroup.appendChild(opt);
-      });
-      select.appendChild(optgroup);
-    }
-  });
-
-  if (!select.value && select.options.length > 0) {
-    select.selectedIndex = 0;
-  }
-  updateCarBadge();
-}
-
-async function loadCars() {
-  try {
-    const res = await fetch(`${API_BASE}/cars`);
-    const data = await res.json();
-    allCars = Array.isArray(data.cars) ? [...data.cars].sort(compareCarsBrandSorted) : [];
-
-    const select = document.getElementById("carSelect");
-    const searchInput = document.getElementById("carSearchInput");
-
-    renderCarOptions("", "EV02");
-
-    select?.addEventListener("change", updateCarBadge);
-    searchInput?.addEventListener("input", (e) => {
-      renderCarOptions(e.target.value, select?.value);
-    });
-  } catch (err) {
-    const select = document.getElementById("carSelect");
-    if (select) {
-      select.innerHTML = `<option>Backend Offline — Check API</option>`;
-    }
+    if (labelEl) labelEl.textContent = "Backend Offline — Check API";
   }
 }
 
 function updateCarBadge() {
-  const car = allCars.find((c) => c.car_id === document.getElementById("carSelect").value);
-  if (car) {
+  const selectedId = document.getElementById("carSelect")?.value;
+  const car = allCars.find((c) => c.car_id === selectedId);
+  const badge = document.getElementById("carSpecsBadge");
+  if (car && badge) {
     const cap = car.powertrain_type === "EV" ? `${car.battery_kwh} kWh` : `${car.fuel_tank_litres}L`;
-    document.getElementById("carSpecsBadge").innerText =
-      `${car.powertrain_type} | ${cap} | Claimed: ${car.total_claimed_range_km} km`;
+    badge.innerText = `${car.powertrain_type} | ${cap} | Claimed: ${car.total_claimed_range_km} km`;
   }
 }
+
+// --- Smart City / Village Autocomplete & Disambiguation ---
+const locationSearchTimers = new Map();
+
+function formatLocationCandidate(item) {
+  const addr = item.address || {};
+  const primary =
+    addr.village ||
+    addr.hamlet ||
+    addr.town ||
+    addr.city ||
+    addr.suburb ||
+    (item.display_name || "").split(",")[0]?.trim() ||
+    "Location";
+
+  const district = addr.state_district || addr.county || "";
+  const state = addr.state || "";
+  const parts = [primary, district, state].filter(
+    (v, idx, arr) => v && arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx
+  );
+
+  return {
+    lat: Number(item.lat),
+    lon: Number(item.lon),
+    label: parts.join(", "),
+    sub: [addr.postcode ? `PIN ${addr.postcode}` : "", item.type || ""].filter(Boolean).join(" · "),
+  };
+}
+
+function hideLocationSuggestions(boxId) {
+  const box = document.getElementById(boxId);
+  if (box) box.classList.add("hidden");
+}
+
+function renderLocationSuggestions(inputId, boxId, candidates) {
+  const input = document.getElementById(inputId);
+  const box = document.getElementById(boxId);
+  if (!input || !box) return;
+
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    hideLocationSuggestions(boxId);
+    return;
+  }
+
+  box.innerHTML = candidates
+    .map(
+      (c, i) => `
+      <button type="button" data-loc-idx="${i}"
+        class="w-full text-left px-3 py-2 hover:bg-slate-900 transition flex flex-col gap-0.5 cursor-pointer">
+        <span class="text-xs font-semibold text-white">${escapeHtml(c.label)}</span>
+        <span class="text-[10px] text-slate-400 mono">${escapeHtml(c.sub || `${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}`)}</span>
+      </button>
+    `
+    )
+    .join("");
+
+  box.querySelectorAll("[data-loc-idx]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const picked = candidates[Number(btn.getAttribute("data-loc-idx"))];
+      if (!picked) return;
+      input.value = picked.label;
+      hideLocationSuggestions(boxId);
+    });
+  });
+
+  box.classList.remove("hidden");
+}
+
+async function fetchLocationSuggestions(query) {
+  const raw = String(query || "").trim();
+  if (raw.length < 2) return [];
+  if (/^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(raw)) return [];
+
+  const q = raw.toLowerCase().includes("india") ? raw : `${raw}, India`;
+  const url =
+    `https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&addressdetails=1&limit=6&q=` +
+    encodeURIComponent(q);
+
+  try {
+    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!Array.isArray(data)) return [];
+
+    const seen = new Set();
+    return data
+      .map(formatLocationCandidate)
+      .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lon))
+      .filter((c) => {
+        const key = `${c.label.toLowerCase()}|${c.lat.toFixed(2)}|${c.lon.toFixed(2)}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  } catch {
+    return [];
+  }
+}
+
+function attachLocationAutocomplete(inputId, boxId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+
+  const triggerSearch = () => {
+    clearTimeout(locationSearchTimers.get(inputId));
+    const timer = setTimeout(async () => {
+      const results = await fetchLocationSuggestions(input.value);
+      renderLocationSuggestions(inputId, boxId, results);
+    }, 280);
+    locationSearchTimers.set(inputId, timer);
+  };
+
+  input.addEventListener("input", triggerSearch);
+  input.addEventListener("focus", () => {
+    if (input.value.trim().length >= 2) triggerSearch();
+  });
+  input.addEventListener("blur", () => {
+    setTimeout(() => hideLocationSuggestions(boxId), 160);
+  });
+}
+
+attachLocationAutocomplete("sourceCity", "sourceSuggestions");
+attachLocationAutocomplete("destCity", "destSuggestions");
 
 // Score & pick best station among primary + alternatives if provided
 function getBestStation(stop) {
@@ -710,8 +779,6 @@ document.getElementById("drawerFocusMapBtn")?.addEventListener("click", () => {
   }
 });
 
-let isCockpitMode = false;
-
 function syncCockpitOverlay(tripData = latestTripData) {
   const hud = document.getElementById("cockpitHud");
   if (!hud) return;
@@ -774,10 +841,9 @@ function setCockpitMode(enabled) {
   const routeOptsPanel = document.getElementById("route-options-panel");
 
   if (isCockpitMode) {
-    // Expand map to full screen & hide sidebar/results
     sidebar?.classList.add("hidden");
     resultsPanel?.classList.add("hidden");
-    routeOptsPanel?.classList.add("hidden");
+    if (routeOptsPanel) routeOptsPanel.style.display = "none";
     mainSection?.classList.remove("lg:col-span-8");
     mainSection?.classList.add("lg:col-span-12", "h-[calc(100vh-64px)]");
     hud?.classList.remove("hidden");
@@ -789,10 +855,11 @@ function setCockpitMode(enabled) {
         "text-xs mono bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/50 px-3 py-1.5 rounded-full cursor-pointer font-semibold";
     }
   } else {
-    // Restore normal workspace
     sidebar?.classList.remove("hidden");
     if (latestTripData) resultsPanel?.classList.remove("hidden");
-    if (currentRouteOptions.length > 0 && routeOptsPanel) routeOptsPanel.style.display = "block";
+    if (routeOptsPanel) {
+      routeOptsPanel.style.display = currentRouteOptions.length > 0 ? "block" : "none";
+    }
     mainSection?.classList.remove("lg:col-span-12", "h-[calc(100vh-64px)]");
     mainSection?.classList.add("lg:col-span-8");
     hud?.classList.add("hidden");
@@ -804,7 +871,6 @@ function setCockpitMode(enabled) {
     }
   }
 
-  // Tell Leaflet to resize map smoothly
   setTimeout(() => {
     if (map) {
       map.invalidateSize();
@@ -1036,7 +1102,9 @@ function selectRouteOption(idx, tripData, restartArrow = true) {
   const bar = document.getElementById("route-options-bar");
   if (!bar) return;
 
-  if (panel) panel.style.display = "block";
+  if (panel) {
+    panel.style.display = isCockpitMode ? "none" : "block";
+  }
   if (countEl) {
     countEl.textContent = `${currentRouteOptions.length} option${currentRouteOptions.length > 1 ? "s" : ""}`;
   }
@@ -1071,7 +1139,9 @@ function renderResults(data) {
   const { route, range_analysis: ra, pitstop_plan: pp } = data;
   latestTripData = data;
   currentWeatherSegments = Array.isArray(route.weather_segments) ? route.weather_segments : [];
-  document.getElementById("resultsPanel").classList.remove("hidden");
+  if (!isCockpitMode) {
+    document.getElementById("resultsPanel").classList.remove("hidden");
+  }
 
   document.getElementById("resDist").innerText = `${route.distance_km} km`;
   document.getElementById("resTime").innerText =
