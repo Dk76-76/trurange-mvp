@@ -280,7 +280,7 @@ function startLiveLocation() {
         accHint ? `${stateLabel} · ${speedKmh.toFixed(1)} km/h · ${accHint}` : `${stateLabel} · ${speedKmh.toFixed(1)} km/h`,
         isUserDriving
       );
-
+      updateLiveTripProgress(lat, lon, speedKmh);
       lastGpsPoint = { lat, lon, time: now };
     },
     (err) => {
@@ -1327,6 +1327,7 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
 });
 // --- Incident Reporting Pins (Charger Down / Roadblock / Hazard) ---
 const INCIDENTS_CACHE_KEY = "trurange_incidents_cache";
+let mapPickTarget = null; // "sourceCity" | "destCity" | null
 let incidentMode = false;
 
 const INCIDENT_META = {
@@ -1403,6 +1404,16 @@ async function syncRouteIncidents(tripData) {
 function setIncidentMode(active) {
   incidentMode = active;
   const btn = document.getElementById("reportIncidentBtn");
+  function startMapPick(target) {
+  incidentMode = false;
+  mapPickTarget = target;
+  if (map) map.getContainer().style.cursor = "crosshair";
+  const btn = document.getElementById("pickDestMapBtn");
+  if (btn) btn.textContent = target === "sourceCity" ? "Tap Map for Start..." : "Tap Map for Dest...";
+}
+
+document.getElementById("pickStartMapBtn")?.addEventListener("click", () => startMapPick("sourceCity"));
+document.getElementById("pickDestMapBtn")?.addEventListener("click", () => startMapPick("destCity"));
   if (btn) {
     btn.textContent = active ? "Tap Map to Drop Pin (Cancel)" : "Report Incident";
     btn.classList.toggle("bg-amber-500", active);
@@ -1418,6 +1429,31 @@ document.getElementById("reportIncidentBtn")?.addEventListener("click", () => {
 });
 
 map.on("click", async (e) => {
+  if (mapPickTarget) {
+    const lat = Number(e.latlng.lat.toFixed(5));
+    const lon = Number(e.latlng.lng.toFixed(5));
+    const input = document.getElementById(mapPickTarget);
+    if (input) input.value = `${lat}, ${lon}`;
+    selectedLocationCoords[mapPickTarget] = [lat, lon];
+
+    const label = mapPickTarget === "sourceCity" ? "Start Pin" : "Destination Pin";
+    L.circleMarker([lat, lon], {
+      radius: 7,
+      fillColor: mapPickTarget === "sourceCity" ? "#4ADE80" : "#F87171",
+      color: "#111827",
+      weight: 2,
+      fillOpacity: 1,
+    })
+      .bindPopup(`<b>${label}</b><br>${lat}, ${lon}`)
+      .addTo(markersLayer);
+
+    mapPickTarget = null;
+    if (map) map.getContainer().style.cursor = "";
+    const statusBtn = document.getElementById("pickDestMapBtn");
+    if (statusBtn) statusBtn.textContent = "Pick on Map";
+    return;
+  }
+
   if (!incidentMode) return;
   setIncidentMode(false);
 
@@ -1453,3 +1489,57 @@ map.on("click", async (e) => {
     console.warn("Incident saved locally (API offline):", err);
   }
 });
+
+// --- Live GPS Remaining Distance & ETA ---
+let lastRemainingKm = null;
+
+function computeRemainingDistanceKm(userLat, userLon) {
+  const activeOpt = currentRouteOptions[activeRouteIndex];
+  const coords = activeOpt?.path_coordinates || latestTripData?.route?.path_coordinates;
+  if (!Array.isArray(coords) || coords.length < 2) return null;
+
+  let nearestIdx = 0;
+  let nearestDistM = Infinity;
+  for (let i = 0; i < coords.length; i++) {
+    const pt = coords[i];
+    if (!Array.isArray(pt) || pt.length < 2) continue;
+    const d = distanceMeters(userLat, userLon, pt[0], pt[1]);
+    if (d < nearestDistM) {
+      nearestDistM = d;
+      nearestIdx = i;
+    }
+  }
+
+  // Remaining route polyline distance from nearest point to destination
+  let remM = 0;
+  for (let i = nearestIdx; i < coords.length - 1; i++) {
+    remM += distanceMeters(coords[i][0], coords[i][1], coords[i + 1][0], coords[i + 1][1]);
+  }
+  return remM / 1000;
+}
+
+function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
+  if (!latestTripData) return;
+  const remKm = computeRemainingDistanceKm(userLat, userLon);
+  if (remKm === null) return;
+
+  lastRemainingKm = remKm;
+  const roundedKm = Math.max(0, remKm).toFixed(1);
+
+  const avgSpeed = Math.max(20, Number(document.getElementById("avgSpeed")?.value || 60));
+  const effectiveSpeed = liveSpeedKmh > 12 ? liveSpeedKmh : avgSpeed;
+  const remHrs = remKm / effectiveSpeed;
+  const remMin = Math.round(remHrs * 60);
+
+  const resDistEl = document.getElementById("resDist");
+  const resTimeEl = document.getElementById("resTime");
+  if (resDistEl) resDistEl.innerText = `${roundedKm} km left`;
+  if (resTimeEl) {
+    resTimeEl.innerText = remMin < 60 ? `${remMin} min left` : `${remHrs.toFixed(1)} hrs left`;
+  }
+
+  const cockpitTitle = document.getElementById("cockpitRouteTitle");
+  if (cockpitTitle && latestTripData?.route) {
+    cockpitTitle.textContent = `${latestTripData.route.source} → ${latestTripData.route.destination} (${roundedKm} km left)`;
+  }
+}
