@@ -59,7 +59,6 @@ function syncWeatherToProgress(progressRatio) {
     tempEl.innerText = `${nearest.temp_c} °C`;
   }
   syncCockpitOverlay();
-  syncRouteIncidents(data);
 }
 
 function startRouteArrowAnimation(reset = false) {
