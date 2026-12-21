@@ -15,7 +15,7 @@ from backend.routing_service import (
     get_route_weather_segments,
     resolve_location,
 )
-from backend.schemas import FeedbackRequest, RangeRequest, TripPlanRequest
+from backend.schemas import FeedbackRequest, IncidentReportRequest, RangeRequest, TripPlanRequest
 from backend.supabase_client import insert_row
 
 ELEVATION_API = "https://api.open-meteo.com/v1/elevation"
@@ -398,4 +398,68 @@ def submit_feedback(req: FeedbackRequest):
         "supabase_saved": supabase_saved,
         "message": "Thank you! Real-world feedback recorded for TruRange model training.",
         "estimated_full_actual_km": estimated_full_actual,
+    }
+
+INCIDENTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "incidents.csv")
+
+
+@app.get("/incidents")
+def list_incidents():
+    """Returns reported highway incidents (latest 100 from local CSV)."""
+    if not os.path.isfile(INCIDENTS_FILE):
+        return {"incidents": []}
+
+    rows = []
+    with open(INCIDENTS_FILE, mode="r", newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            try:
+                rows.append({
+                    "timestamp": row.get("timestamp", ""),
+                    "type": row.get("type", "hazard"),
+                    "lat": float(row["lat"]),
+                    "lon": float(row["lon"]),
+                    "note": row.get("note", ""),
+                    "city": row.get("city", ""),
+                })
+            except Exception:
+                continue
+    return {"incidents": rows[-100:]}
+
+
+@app.post("/incidents")
+def report_incident(req: IncidentReportRequest):
+    """Saves a community-reported incident (charger down, roadblock, hazard)."""
+    file_exists = os.path.isfile(INCIDENTS_FILE)
+    ts = datetime.now().isoformat(timespec="seconds")
+
+    with open(INCIDENTS_FILE, mode="a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            writer.writerow(["timestamp", "type", "lat", "lon", "note", "city"])
+        writer.writerow([ts, req.type, req.lat, req.lon, req.note, req.city])
+
+    supabase_saved = insert_row(
+        "incidents",
+        {
+            "timestamp": ts,
+            "type": req.type,
+            "lat": float(req.lat),
+            "lon": float(req.lon),
+            "note": req.note or "",
+            "city": req.city or "",
+        },
+    )
+
+    return {
+        "status": "saved",
+        "supabase_saved": supabase_saved,
+        "incident": {
+            "timestamp": ts,
+            "type": req.type,
+            "lat": req.lat,
+            "lon": req.lon,
+            "note": req.note,
+            "city": req.city,
+        },
     }

@@ -1322,3 +1322,107 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
     btn.innerText = "Submit";
   }
 });
+
+// --- Incident Reporting Pins (Charger Down / Roadblock / Hazard) ---
+const INCIDENTS_CACHE_KEY = "trurange_incidents_cache";
+const incidentsLayer = L.layerGroup().addTo(map);
+let incidentMode = false;
+
+const INCIDENT_META = {
+  charger_down: { label: "Charger Down", emoji: "⚡", color: "#ef4444" },
+  roadblock: { label: "Roadblock", emoji: "🚧", color: "#f59e0b" },
+  hazard: { label: "Road Hazard", emoji: "⚠️", color: "#eab308" },
+};
+
+function renderIncidentPin(inc) {
+  const meta = INCIDENT_META[inc.type] || INCIDENT_META.hazard;
+  const icon = L.divIcon({
+    className: "trurange-incident-pin",
+    html: `<div style="width:24px;height:24px;border-radius:9999px;background:${meta.color};color:#0b1120;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 0 10px ${meta.color};">${meta.emoji}</div>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+  });
+
+  L.marker([inc.lat, inc.lon], { icon, zIndexOffset: 950 })
+    .bindPopup(
+      `<b>${escapeHtml(meta.label)}</b>` +
+        (inc.note ? `<br>${escapeHtml(inc.note)}` : "") +
+        (inc.city ? `<br><span style="opacity:.8">${escapeHtml(inc.city)}</span>` : "") +
+        (inc.timestamp ? `<br><span style="font-size:10px;opacity:.65">${escapeHtml(inc.timestamp)}</span>` : "")
+    )
+    .addTo(incidentsLayer);
+}
+
+async function loadIncidents() {
+  incidentsLayer.clearLayers();
+  let list = [];
+  try {
+    const res = await fetch(`${API_BASE}/incidents`);
+    if (res.ok) {
+      const data = await res.json();
+      list = Array.isArray(data.incidents) ? data.incidents : [];
+      localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(list));
+    }
+  } catch {
+    try {
+      list = JSON.parse(localStorage.getItem(INCIDENTS_CACHE_KEY) || "[]");
+    } catch {
+      list = [];
+    }
+  }
+  list.forEach(renderIncidentPin);
+}
+
+function setIncidentMode(active) {
+  incidentMode = active;
+  const btn = document.getElementById("reportIncidentBtn");
+  if (btn) {
+    btn.textContent = active ? "Tap Map to Drop Pin (Cancel)" : "Report Incident";
+    btn.classList.toggle("bg-amber-500", active);
+    btn.classList.toggle("text-slate-950", active);
+  }
+  if (map) {
+    map.getContainer().style.cursor = active ? "crosshair" : "";
+  }
+}
+
+document.getElementById("reportIncidentBtn")?.addEventListener("click", () => {
+  setIncidentMode(!incidentMode);
+});
+
+map.on("click", async (e) => {
+  if (!incidentMode) return;
+  setIncidentMode(false);
+
+  const type = (
+    prompt("Type:\n1 = charger_down\n2 = roadblock\n3 = hazard", "1") || "1"
+  ).trim();
+  const typeMap = { "1": "charger_down", "2": "roadblock", "3": "hazard" };
+  const resolvedType = typeMap[type] || (INCIDENT_META[type] ? type : "hazard");
+  const note = (prompt("Short note (optional, e.g., Tata charger offline):") || "").trim();
+
+  const payload = {
+    type: resolvedType,
+    lat: Number(e.latlng.lat.toFixed(5)),
+    lon: Number(e.latlng.lng.toFixed(5)),
+    note,
+    city: document.getElementById("destCity")?.value?.trim() || "",
+  };
+
+  renderIncidentPin({ ...payload, timestamp: new Date().toISOString().slice(0, 19) });
+
+  try {
+    await fetch(`${API_BASE}/incidents`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const cached = JSON.parse(localStorage.getItem(INCIDENTS_CACHE_KEY) || "[]");
+    cached.push({ ...payload, timestamp: new Date().toISOString().slice(0, 19) });
+    localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(cached));
+  } catch (err) {
+    console.warn("Incident saved on map only (API offline):", err);
+  }
+});
+
+loadIncidents();

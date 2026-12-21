@@ -35,3 +35,10 @@ class FeedbackRequest(BaseModel):
     avg_speed_kmh: float = Field(default=80.0, ge=30.0, le=140.0)
     ac_on: int = Field(default=1, ge=0, le=1)
     notes: str = Field(default="", max_length=250)
+
+class IncidentReportRequest(BaseModel):
+    type: str = Field(..., pattern="^(charger_down|roadblock|hazard)$")
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+    note: str = Field(default="", max_length=200)
+    city: str = Field(default="", max_length=100)
