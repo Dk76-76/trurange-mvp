@@ -568,9 +568,11 @@ document.getElementById("drawerFocusMapBtn")?.addEventListener("click", () => {
   }
 });
 
+let isCockpitMode = false;
+
 function syncCockpitOverlay(tripData = latestTripData) {
-  const overlay = document.getElementById("cockpitOverlay");
-  if (!overlay) return;
+  const hud = document.getElementById("cockpitHud");
+  if (!hud) return;
 
   const route = tripData?.route;
   const ra = tripData?.range_analysis;
@@ -620,13 +622,57 @@ function syncCockpitOverlay(tripData = latestTripData) {
   }
 }
 
-document.getElementById("toggleCockpitBtn")?.addEventListener("click", () => {
-  syncCockpitOverlay();
-  document.getElementById("cockpitOverlay")?.classList.remove("hidden");
-});
+function setCockpitMode(enabled) {
+  isCockpitMode = enabled;
+  const btn = document.getElementById("toggleCockpitBtn");
+  const hud = document.getElementById("cockpitHud");
+  const sidebar = document.querySelector("aside");
+  const mainSection = document.querySelector("main section");
+  const resultsPanel = document.getElementById("resultsPanel");
+  const routeOptsPanel = document.getElementById("route-options-panel");
 
-document.getElementById("exitCockpitBtn")?.addEventListener("click", () => {
-  document.getElementById("cockpitOverlay")?.classList.add("hidden");
+  if (isCockpitMode) {
+    // Expand map to full screen & hide sidebar/results
+    sidebar?.classList.add("hidden");
+    resultsPanel?.classList.add("hidden");
+    routeOptsPanel?.classList.add("hidden");
+    mainSection?.classList.remove("lg:col-span-8");
+    mainSection?.classList.add("lg:col-span-12", "h-[calc(100vh-64px)]");
+    hud?.classList.remove("hidden");
+    syncCockpitOverlay();
+
+    if (btn) {
+      btn.textContent = "Exit Cockpit (OFF)";
+      btn.className =
+        "text-xs mono bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/50 px-3 py-1.5 rounded-full cursor-pointer font-semibold";
+    }
+  } else {
+    // Restore normal workspace
+    sidebar?.classList.remove("hidden");
+    if (latestTripData) resultsPanel?.classList.remove("hidden");
+    if (currentRouteOptions.length > 0 && routeOptsPanel) routeOptsPanel.style.display = "block";
+    mainSection?.classList.remove("lg:col-span-12", "h-[calc(100vh-64px)]");
+    mainSection?.classList.add("lg:col-span-8");
+    hud?.classList.add("hidden");
+
+    if (btn) {
+      btn.textContent = "Cockpit Mode";
+      btn.className =
+        "text-xs mono bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 px-3 py-1.5 rounded-full cursor-pointer";
+    }
+  }
+
+  // Tell Leaflet to resize map smoothly
+  setTimeout(() => {
+    if (map) {
+      map.invalidateSize();
+      if (routeLayer) map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
+    }
+  }, 150);
+}
+
+document.getElementById("toggleCockpitBtn")?.addEventListener("click", () => {
+  setCockpitMode(!isCockpitMode);
 });
 
 function renderPitstopCardsAndMarkers(stops, tripData, isEstimated = false) {
