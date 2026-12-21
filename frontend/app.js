@@ -1544,6 +1544,24 @@ function computeRemainingDistanceKm(userLat, userLon) {
   return remM / 1000;
 }
 
+const recentSpeeds = [];
+
+function getSmoothedSpeedKmh(liveSpeedKmh) {
+  const sliderSpeed = Math.max(20, Number(document.getElementById("avgSpeed")?.value || 60));
+
+  if (!Number.isFinite(liveSpeedKmh) || liveSpeedKmh <= 5) {
+    return recentSpeeds.length
+      ? recentSpeeds.reduce((a, b) => a + b, 0) / recentSpeeds.length
+      : sliderSpeed;
+  }
+
+  const clamped = Math.min(Math.max(liveSpeedKmh, 5), 160);
+  recentSpeeds.push(clamped);
+  if (recentSpeeds.length > 6) recentSpeeds.shift();
+
+  return recentSpeeds.reduce((a, b) => a + b, 0) / recentSpeeds.length;
+}
+
 function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
   if (!latestTripData) return;
   const remKm = computeRemainingDistanceKm(userLat, userLon);
@@ -1552,8 +1570,7 @@ function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
   lastRemainingKm = remKm;
   const roundedKm = Math.max(0, remKm).toFixed(1);
 
-  const avgSpeed = Math.max(20, Number(document.getElementById("avgSpeed")?.value || 60));
-  const effectiveSpeed = liveSpeedKmh > 12 ? liveSpeedKmh : avgSpeed;
+  const effectiveSpeed = getSmoothedSpeedKmh(liveSpeedKmh);
   const remHrs = remKm / effectiveSpeed;
   const remMin = Math.round(remHrs * 60);
 
