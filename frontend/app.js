@@ -1327,4 +1327,4 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
     btn.disabled = false;
     btn.innerText = "Submit";
   }
-});
+})
