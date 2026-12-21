@@ -146,6 +146,17 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function formatElevationBadge(tripData) {
+  const elev = tripData?.elevation_analysis;
+  if (!elev || !elev.available) return "";
+
+  const warn = elev.steep_climb_warning
+    ? ` <span class="text-amber-400 font-bold">⚠ Steep Ghat (+${escapeHtml(elev.recommended_extra_reserve_pct || 7)}% reserve advised)</span>`
+    : "";
+
+  return `<span>Ghat/Elev: <b>${escapeHtml(elev.impact_km)} km</b> (+${escapeHtml(elev.elevation_gain_m)}m)</span>${warn}`;
+}
+
 // --- Real GPS Helpers ---
 function toRad(deg) {
   return (deg * Math.PI) / 180;
@@ -679,11 +690,13 @@ function syncRouteCostSummary(selected, tripData) {
   const verdictText = tripData.powertrain_verdict
     ? ` · Verdict: <b>${escapeHtml(tripData.powertrain_verdict)}</b>`
     : "";
+  const elevBadge = formatElevationBadge(tripData);
 
   impactBox.innerHTML = `
     <span>AC Impact: <b>${escapeHtml(imp.ac_usage)} km</b></span>
     <span>Speed (${escapeHtml(userSpeed)} vs 75 km/h): <b>${escapeHtml(imp.speed_vs_75kmh)} km</b></span>
     <span>Weather vs 25°C: <b>${escapeHtml(imp.weather_vs_25c)} km</b></span>
+    ${elevBadge ? ` · ${elevBadge}` : ""}
     ${verdictText}
     <span>Energy/Fuel: <b>₹${escapeHtml(energyEst)}</b></span>
     <span>Toll: <b>₹${escapeHtml(tollEst)}</b></span>
@@ -1170,6 +1183,7 @@ function renderResults(data) {
 
   const imp = ra.impact_breakdown_km;
   const userSpeed = document.getElementById("avgSpeed").value;
+  const elevBadge = formatElevationBadge(data);
   const verdictText = data.powertrain_verdict
     ? ` · Verdict: <b>${escapeHtml(data.powertrain_verdict)}</b>`
     : "";
@@ -1180,6 +1194,7 @@ function renderResults(data) {
     <span>AC Impact: <b>${imp.ac_usage} km</b></span>
     <span>Speed (${userSpeed} vs 75 km/h): <b>${imp.speed_vs_75kmh} km</b></span>
     <span>Weather vs 25°C: <b>${imp.weather_vs_25c} km</b></span>
+    ${elevBadge ? ` · ${elevBadge}` : ""}
     ${verdictText}${costText}
   `;
 
