@@ -36,48 +36,106 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return round(2 * r * math.asin(math.sqrt(a)), 1)
 
+import re
+try:
+        resp = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={
+                "q": query,
+                "format": "json",
+                "countrycodes": "in",
+                "limit": 6,
+                "addressdetails": 1,
+            },
+            headers=headers,
+            timeout=10,
+        )
+        resp.raise_for_status()
+        data = resp.json() or []
+except Exception:
+        data = []
+
+def _parse_lat_lon_query(city_name: str):
+    match = re.match(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$", city_name or "")
+    if not match:
+        return None
+    lat, lon = float(match.group(1)), float(match.group(2))
+    if -90 <= lat <= 90 and -180 <= lon <= 180:
+        return (lat, lon)
+    return None
+
 
 def get_city_coordinates(city_name: str):
-    cache_key = f"geo:{city_name.strip().lower()}"
-    cached = _get_cache(cache_key)
-    if cached:
-        return cached
+    raw = (city_name or "").strip()
+    if not raw:
+        raise ValueError("City name cannot be empty.")
+
+    # 1. Direct lat, lon pin support (e.g. "27.54, 71.92")
+    direct = _parse_lat_lon_query(raw)
+    if direct:
+        return direct
+
+    has_region_hint = "," in raw
+    query = raw if "india" in raw.lower() else f"{raw}, India"
+    tokens = [
+        t.strip().lower()
+        for t in re.split(r"[,\s]+", raw)
+        if len(t.strip()) >= 3 and t.strip().lower() != "india"
+    ]
+
+    headers = {"User-Agent": "TruRange-Navigator/2.0 (support@trurange.in)"}
+    candidates = []
 
     try:
-        url = "https://nominatim.openstreetmap.org/search"
-        params = {"q": f"{city_name}, India", "format": "json", "limit": 1}
-        headers = {"User-Agent": "TruRangeApp/1.0 (https://trurange.in)"}
-        resp = requests.get(url, params=params, headers=headers, timeout=10)
-        resp.raise_for_status()
-        data = resp.json()
-        if data:
-            result = (float(data[0]["lat"]), float(data[0]["lon"]), data[0]["display_name"])
-            _set_cache(cache_key, result, "geocode")
-            return result
-    except Exception as e:
-        print(f"[Geocoding] Nominatim failed for '{city_name}': {e}")
+        with httpx.Client(timeout=10.0, headers=headers) as client:
+            resp = client.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={
+                    "q": query,
+                    "format": "json",
+                    "countrycodes": "in",
+                    "limit": 6,
+                    "addressdetails": 1,
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json() or []
+    except Exception:
+        data = []
 
-    try:
-        om_url = "https://geocoding-api.open-meteo.com/v1/search"
-        om_params = {"name": city_name, "count": 5, "language": "en", "format": "json"}
-        om_resp = requests.get(om_url, params=om_params, timeout=10)
-        om_resp.raise_for_status()
-        om_results = om_resp.json().get("results", [])
+    for item in data:
+        try:
+            lat = float(item["lat"])
+            lon = float(item["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
 
-        if om_results:
-            match = next((r for r in om_results if r.get("country_code") == "IN"), om_results[0])
-            display_name = f"{match['name']}, {match.get('admin1', '')}, India".strip(", ")
-            result = (float(match["latitude"]), float(match["longitude"]), display_name)
-            _set_cache(cache_key, result, "geocode")
-            return result
-    except Exception as e:
-        print(f"[Geocoding] Open-Meteo fallback failed for '{city_name}': {e}")
+        display = str(item.get("display_name", "")).lower()
+        addr = item.get("address") or {}
+        addr_blob = " ".join(str(v).lower() for v in addr.values())
+        blob = f"{display} {addr_blob}"
 
-    raise HTTPException(
-        status_code=503,
-        detail=f"Geocoding service temporarily unavailable for '{city_name}'."
-    )
+        score = float(item.get("importance") or 0.0)
+        if has_region_hint:
+            # Penalize candidates that miss user-supplied district/state hints
+            matched = sum(1 for tok in tokens[1:] if tok in blob)
+            score += matched * 2.5
+            if matched == 0 and len(tokens) > 1:
+                score -= 2.0
 
+        # Slight preference for populated places/villages/towns over random POIs
+        osm_type = str(item.get("type") or "").lower()
+        if osm_type in {"village", "town", "city", "hamlet", "suburb"}:
+            score += 0.4
+
+        candidates.append((score, lat, lon))
+
+    if candidates:
+        candidates.sort(key=lambda x: x[0], reverse=True)
+        _, best_lat, best_lon = candidates[0]
+        return (best_lat, best_lon)
+
+    raise ValueError(f"Could not resolve location: {city_name}")
 
 def _estimate_expressway_pct(route_obj: dict, distance_km: float, duration_hrs: float) -> float:
     keywords = (

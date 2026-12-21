@@ -14,6 +14,74 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#111827" />
 </head>
+
+<!-- In-App Pitstop Drawer -->
+<div id="pitstopDrawer" class="fixed inset-x-0 bottom-0 z-50 hidden bg-slate-950/95 border-t border-cyan-500/40 rounded-t-2xl p-5 shadow-2xl backdrop-blur">
+  <div class="max-w-4xl mx-auto space-y-3">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <p id="drawerStopBadge" class="text-[11px] mono uppercase text-cyan-400">Stop Details</p>
+        <h3 id="drawerStationName" class="text-base font-bold text-white mt-0.5">Station Name</h3>
+        <p id="drawerStationMeta" class="text-xs text-slate-400 mt-0.5"></p>
+      </div>
+      <button id="closePitstopDrawerBtn" type="button"
+        class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 cursor-pointer">
+        Close
+      </button>
+    </div>
+
+    <div id="drawerAltsList" class="space-y-1.5 text-xs text-slate-300"></div>
+
+    <div class="pt-2 flex flex-wrap items-center gap-3">
+      <a id="drawerMapsLink" href="#" target="_blank" rel="noopener noreferrer"
+        class="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs">
+        Open in Google Maps ↗
+      </a>
+      <button id="drawerFocusMapBtn" type="button"
+        class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/30 text-xs cursor-pointer">
+        Center Pin on Map
+      </button>
+    </div>
+  </div>
+</div>
+<!-- CarPlay-Style Cockpit Mode -->
+<div id="cockpitOverlay" class="fixed inset-0 z-50 hidden bg-slate-950 text-slate-100 p-6 flex flex-col justify-between">
+  <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+    <div>
+      <p class="text-xs mono uppercase tracking-widest text-cyan-400">TruRange Cockpit</p>
+      <h2 id="cockpitRouteTitle" class="text-2xl font-bold mt-1">Ready to Drive</h2>
+    </div>
+    <button id="exitCockpitBtn" type="button"
+      class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold border border-slate-700 cursor-pointer">
+      Exit Cockpit
+    </button>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-5 my-auto">
+    <div class="rounded-2xl bg-slate-900 border border-cyan-500/30 p-6">
+      <p class="text-xs uppercase tracking-wider text-slate-400">Range Band</p>
+      <p id="cockpitRangeBand" class="text-4xl font-bold mono text-cyan-300 mt-2">-- km</p>
+      <p id="cockpitExpected" class="text-sm text-slate-400 mt-2">Expected: -- km</p>
+    </div>
+
+    <div class="rounded-2xl bg-slate-900 border border-amber-400/30 p-6">
+      <p class="text-xs uppercase tracking-wider text-slate-400">Next Pitstop</p>
+      <p id="cockpitNextStop" class="text-2xl font-bold text-amber-300 mt-2">Direct Trip</p>
+      <p id="cockpitNextStopMeta" class="text-sm text-slate-400 mt-2">No charging stop required</p>
+    </div>
+
+    <div class="rounded-2xl bg-slate-900 border border-emerald-400/30 p-6">
+      <p class="text-xs uppercase tracking-wider text-slate-400">Live Weather & GPS</p>
+      <p id="cockpitTemp" class="text-4xl font-bold mono text-emerald-300 mt-2">-- °C</p>
+      <p id="cockpitGps" class="text-sm text-slate-400 mt-2">GPS Off</p>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-4 text-sm text-slate-400">
+    <span id="cockpitCost">Est. Total: --</span>
+    <span id="cockpitReserve">Reserve: 15%</span>
+  </div>
+</div>
 <body class="min-h-screen flex flex-col">
 
   <!-- Navbar -->
@@ -25,6 +93,10 @@
     <div class="hidden sm:flex items-center gap-2 text-xs mono bg-gray-800 border border-gray-700 px-3 py-1.5 rounded-full text-gray-200">
       <span class="w-2 h-2 rounded-full bg-green-400"></span>
       <span>Engine v2.0</span>
+      <button id="toggleCockpitBtn" type="button"
+      class="text-xs mono bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 px-3 py-1.5 rounded-full cursor-pointer">
+      Cockpit Mode
+    </button>
     </div>
   </header>
 

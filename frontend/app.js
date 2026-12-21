@@ -5,6 +5,8 @@ let altRouteLayers = [];
 let currentRouteOptions = [];
 let activeRouteIndex = 0;
 let currentWeatherSegments = [];
+let latestTripData = null;
+let activeDrawerCoord = null;
 const markersLayer = L.layerGroup();
 
 // Real GPS Live Tracking state
@@ -36,7 +38,7 @@ function syncWeatherToProgress(progressRatio) {
   if (!Array.isArray(currentWeatherSegments) || currentWeatherSegments.length === 0) return;
   const pct = Math.max(0, Math.min(100, progressRatio * 100));
   let nearest = currentWeatherSegments[0];
-  let bestDiff = Math.abs(nearest.progress_pct - pct);
+  let bestDiff = Math.abs(Number(nearest.progress_pct) - pct);
 
   for (const seg of currentWeatherSegments) {
     const diff = Math.abs(Number(seg.progress_pct) - pct);
@@ -50,6 +52,7 @@ function syncWeatherToProgress(progressRatio) {
   if (tempEl && typeof nearest.temp_c === "number") {
     tempEl.innerText = `${nearest.temp_c} °C`;
   }
+  syncCockpitOverlay();
 }
 
 function startRouteArrowAnimation(reset = false) {
@@ -110,8 +113,9 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 markersLayer.addTo(map);
 
 // Slider UI listeners
-document.getElementById("currentPct").addEventListener("input", (e) => {
-  document.getElementById("pctVal").innerText = `${e.target.value}%`;
+document.getElementById("currentPct")?.addEventListener("input", (e) => {
+  const el = document.getElementById("pctVal");
+  if (el) el.innerText = `${e.target.value}%`;
 });
 const reserveSlider = document.getElementById("reservePct");
 const reserveVal = document.getElementById("reserveVal");
@@ -120,10 +124,11 @@ if (reserveSlider && reserveVal) {
     reserveVal.textContent = `${reserveSlider.value}%`;
   });
 }
-document.getElementById("avgSpeed").addEventListener("input", (e) => {
-  document.getElementById("speedVal").innerText = `${e.target.value} km/h`;
+document.getElementById("avgSpeed")?.addEventListener("input", (e) => {
+  const el = document.getElementById("speedVal");
+  if (el) el.innerText = `${e.target.value} km/h`;
 });
-document.getElementById("planBtn").addEventListener("click", calculateTrip);
+document.getElementById("planBtn")?.addEventListener("click", calculateTrip);
 
 // Safe text helper for HTML templates
 function escapeHtml(value) {
@@ -192,6 +197,7 @@ function updateLiveStatusUI(text, driving) {
   el.className = driving
     ? "text-xs font-semibold text-emerald-400"
     : "text-xs font-semibold text-sky-300";
+  syncCockpitOverlay();
 }
 
 function startLiveLocation() {
@@ -288,7 +294,7 @@ async function loadCars() {
   try {
     const res = await fetch(`${API_BASE}/cars`);
     const data = await res.json();
-    allCars = data.cars;
+    allCars = data.cars || [];
 
     const select = document.getElementById("carSelect");
     select.innerHTML = "";
@@ -382,7 +388,7 @@ async function calculateTrip() {
     current_pct: parseFloat(document.getElementById("currentPct").value),
     reserve_pct: Number(document.getElementById("reservePct")?.value || 15),
     avg_speed_kmh: parseFloat(document.getElementById("avgSpeed").value),
-    ac_on: parseInt(document.getElementById("acOn").value),
+    ac_on: parseInt(document.getElementById("acOn").value, 10),
     payload_kg: parseFloat(document.getElementById("payloadKg").value),
     include_alternatives: true,
   };
@@ -425,6 +431,349 @@ async function calculateTrip() {
   }
 }
 
+function syncRouteCostSummary(selected, tripData) {
+  const baseCost = tripData?.cost_summary;
+  const baseDist = Number(tripData?.route?.distance_km || 0);
+  if (!baseCost || !baseDist || !selected) return;
+
+  const distRatio = Number(selected.distance_km || baseDist) / baseDist;
+  const baseExp = Number(tripData?.route?.expressway_pct || 0);
+  const selExp = Number(selected.expressway_pct ?? baseExp);
+  const expRatio = baseExp > 0 ? selExp / baseExp : 1;
+
+  const energyEst = Math.round(Number(baseCost.energy_or_fuel_inr || 0) * distRatio);
+  const tollEst = Math.round(
+    Number(baseCost.estimated_toll_inr || 0) * distRatio * Math.max(0.4, Math.min(1.6, expRatio))
+  );
+  const totalEst = energyEst + tollEst;
+
+  const impactBox = document.getElementById("impactBox");
+  if (!impactBox || !tripData?.range_analysis?.impact_breakdown_km) return;
+
+  const imp = tripData.range_analysis.impact_breakdown_km;
+  const userSpeed = document.getElementById("avgSpeed")?.value || 85;
+  const verdictText = tripData.powertrain_verdict
+    ? ` · Verdict: <b>${escapeHtml(tripData.powertrain_verdict)}</b>`
+    : "";
+
+  impactBox.innerHTML = `
+    <span>AC Impact: <b>${escapeHtml(imp.ac_usage)} km</b></span>
+    <span>Speed (${escapeHtml(userSpeed)} vs 75 km/h): <b>${escapeHtml(imp.speed_vs_75kmh)} km</b></span>
+    <span>Weather vs 25°C: <b>${escapeHtml(imp.weather_vs_25c)} km</b></span>
+    ${verdictText}
+    <span>Energy/Fuel: <b>₹${escapeHtml(energyEst)}</b></span>
+    <span>Toll: <b>₹${escapeHtml(tollEst)}</b></span>
+    <span>Total: <b>₹${escapeHtml(totalEst)}</b></span>
+  `;
+}
+
+function rebuildRouteEndpointMarkers(tripData) {
+  markersLayer.clearLayers();
+  const route = tripData?.route;
+  if (!route) return;
+
+  if (route.start_coord) {
+    L.circleMarker(route.start_coord, {
+      radius: 8,
+      fillColor: "#4ADE80",
+      color: "#111827",
+      weight: 2,
+      fillOpacity: 1,
+    })
+      .bindPopup(`<b>Start:</b> ${escapeHtml(route.source)}`)
+      .addTo(markersLayer);
+  }
+
+  if (route.end_coord) {
+    L.circleMarker(route.end_coord, {
+      radius: 8,
+      fillColor: "#F87171",
+      color: "#111827",
+      weight: 2,
+      fillOpacity: 1,
+    })
+      .bindPopup(`<b>Destination:</b> ${escapeHtml(route.destination)}`)
+      .addTo(markersLayer);
+  }
+}
+
+function openPitstopDrawer(stop, station, reserveApplied, isEstimated) {
+  const drawer = document.getElementById("pitstopDrawer");
+  if (!drawer) return;
+
+  const badgeEl = document.getElementById("drawerStopBadge");
+  const nameEl = document.getElementById("drawerStationName");
+  const metaEl = document.getElementById("drawerStationMeta");
+  const altsEl = document.getElementById("drawerAltsList");
+  const mapsLink = document.getElementById("drawerMapsLink");
+
+  if (badgeEl) {
+    badgeEl.textContent = `Stop ${stop.stop_number} · ${stop.at_km} km · Reserve ${reserveApplied}%${
+      isEstimated ? " · Est. Corridor Pin" : ""
+    }`;
+  }
+  if (nameEl) nameEl.textContent = station?.name || "Highway Pitstop";
+  if (metaEl) {
+    metaEl.textContent = `Arrive: ${stop.arrival_pct}% → Charge to ${stop.refill_to_pct}% (~${stop.estimated_stop_min} min) · ${station?.status || "Status N/A"}`;
+  }
+
+  const alts = Array.isArray(stop.alternatives) ? stop.alternatives : [];
+  if (altsEl) {
+    altsEl.innerHTML = alts.length
+      ? `<p class="text-[11px] uppercase tracking-wider text-slate-400">Backup Stations</p>` +
+        alts
+          .map(
+            (alt) => `
+          <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 border border-slate-800 px-3 py-2">
+            <span>${escapeHtml(alt.name)} · ${escapeHtml(alt.distance_km ?? alt.detour_km ?? "-")} km</span>
+            ${
+              alt.google_maps_url
+                ? `<a href="${escapeHtml(alt.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="text-amber-300 hover:underline shrink-0">Maps ↗</a>`
+                : ""
+            }
+          </div>
+        `
+          )
+          .join("")
+      : `<p class="text-[11px] text-slate-500">No extra backup stations returned for this stop.</p>`;
+  }
+
+  if (mapsLink) {
+    if (station?.google_maps_url) {
+      mapsLink.href = station.google_maps_url;
+      mapsLink.classList.remove("pointer-events-none", "opacity-50");
+    } else {
+      mapsLink.href = "#";
+      mapsLink.classList.add("pointer-events-none", "opacity-50");
+    }
+  }
+
+  activeDrawerCoord =
+    station && typeof station.lat === "number" && typeof station.lon === "number"
+      ? [station.lat, station.lon]
+      : null;
+
+  drawer.classList.remove("hidden");
+}
+
+function closePitstopDrawer() {
+  const drawer = document.getElementById("pitstopDrawer");
+  if (drawer) drawer.classList.add("hidden");
+}
+
+document.getElementById("closePitstopDrawerBtn")?.addEventListener("click", closePitstopDrawer);
+document.getElementById("drawerFocusMapBtn")?.addEventListener("click", () => {
+  if (activeDrawerCoord && map) {
+    map.setView(activeDrawerCoord, Math.max(map.getZoom(), 12), { animate: true });
+  }
+});
+
+function syncCockpitOverlay(tripData = latestTripData) {
+  const overlay = document.getElementById("cockpitOverlay");
+  if (!overlay) return;
+
+  const route = tripData?.route;
+  const ra = tripData?.range_analysis;
+  const pp = tripData?.pitstop_plan;
+  const selectedOpt = currentRouteOptions[activeRouteIndex];
+
+  const titleEl = document.getElementById("cockpitRouteTitle");
+  if (titleEl) {
+    titleEl.textContent = route
+      ? `${route.source} → ${route.destination} (${selectedOpt?.distance_km ?? route.distance_km} km)`
+      : "Ready to Drive";
+  }
+
+  const bandEl = document.getElementById("cockpitRangeBand");
+  const expEl = document.getElementById("cockpitExpected");
+  if (bandEl) bandEl.textContent = ra ? `${ra.range_band_km.conservative}–${ra.range_band_km.optimistic} km` : "-- km";
+  if (expEl) expEl.textContent = ra ? `Expected: ${ra.expected_km} km` : "Expected: -- km";
+
+  const nextStopEl = document.getElementById("cockpitNextStop");
+  const nextMetaEl = document.getElementById("cockpitNextStopMeta");
+  const firstStop = pp?.stops?.[0];
+  if (nextStopEl && nextMetaEl) {
+    if (pp?.needs_pitstop && firstStop) {
+      const st = firstStop.primary_station;
+      nextStopEl.textContent = st?.name || `Stop ${firstStop.stop_number}`;
+      nextMetaEl.textContent = `At ${firstStop.at_km} km · Arrive ${firstStop.arrival_pct}% → ${firstStop.refill_to_pct}% (~${firstStop.estimated_stop_min} min)`;
+    } else {
+      nextStopEl.textContent = "Direct Trip";
+      nextMetaEl.textContent = "No charging stop required";
+    }
+  }
+
+  const tempEl = document.getElementById("cockpitTemp");
+  const gpsEl = document.getElementById("cockpitGps");
+  const domTemp = document.getElementById("resTemp")?.innerText;
+  const domGps = document.getElementById("gpsStatus")?.innerText;
+  if (tempEl) tempEl.textContent = domTemp || (route ? `${route.live_weather_temp_c} °C` : "-- °C");
+  if (gpsEl) gpsEl.textContent = domGps || "GPS Off";
+
+  const costEl = document.getElementById("cockpitCost");
+  const reserveEl = document.getElementById("cockpitReserve");
+  const totalCost = tripData?.cost_summary?.total_estimated_inr;
+  if (costEl) costEl.textContent = totalCost != null ? `Est. Total: ₹${totalCost}` : "Est. Total: --";
+  if (reserveEl) {
+    const resVal = pp?.reserve_pct ?? document.getElementById("reservePct")?.value ?? 15;
+    reserveEl.textContent = `Reserve: ${resVal}%`;
+  }
+}
+
+document.getElementById("toggleCockpitBtn")?.addEventListener("click", () => {
+  syncCockpitOverlay();
+  document.getElementById("cockpitOverlay")?.classList.remove("hidden");
+});
+
+document.getElementById("exitCockpitBtn")?.addEventListener("click", () => {
+  document.getElementById("cockpitOverlay")?.classList.add("hidden");
+});
+
+function renderPitstopCardsAndMarkers(stops, tripData, isEstimated = false) {
+  const container = document.getElementById("pitstopsContainer");
+  if (!container) return;
+
+  rebuildRouteEndpointMarkers(tripData);
+  container.innerHTML = "";
+
+  const pp = tripData?.pitstop_plan || {};
+  const route = tripData?.route || {};
+
+  if (!Array.isArray(stops) || stops.length === 0) {
+    container.innerHTML = `
+      <div class="rounded-lg p-3 border border-green-700/50 bg-green-950/30 text-green-300 text-xs sm:text-sm">
+        Direct trip possible! You can reach <b>${escapeHtml(route.destination || "destination")}</b> without stopping.
+      </div>`;
+    return;
+  }
+
+  stops.forEach((stop) => {
+    const best = getBestStation(stop);
+    const st = best ? best.station : stop.primary_station;
+    const reserveApplied = pp.reserve_pct ?? Number(document.getElementById("reservePct")?.value || 15);
+    const alts = Array.isArray(stop.alternatives)
+      ? stop.alternatives.filter((a) => !st || a.name !== st.name)
+      : [];
+
+    if (st && typeof st.lat === "number" && typeof st.lon === "number") {
+      L.circleMarker([st.lat, st.lon], {
+        radius: 9,
+        fillColor: isEstimated ? "#38BDF8" : "#FBBF24",
+        color: "#111827",
+        weight: 2,
+        fillOpacity: 1,
+      })
+        .bindPopup(
+          `<b>Stop ${escapeHtml(stop.stop_number)} (${escapeHtml(stop.at_km)} km)${
+            isEstimated ? " · Est. Corridor Pin" : " · Best Pick"
+          }:</b><br>${escapeHtml(st.name)}<br>Est. ${escapeHtml(stop.estimated_stop_min)} min`
+        )
+        .addTo(markersLayer);
+    }
+
+    const altHtml = alts.length
+      ? `<details class="mt-2">
+          <summary class="cursor-pointer text-[11px] text-sky-300 hover:text-sky-200 select-none">
+            View ${alts.length} backup station${alts.length > 1 ? "s" : ""}
+          </summary>
+          <div class="mt-1.5 space-y-1 pl-2 border-l border-gray-800">
+            ${alts
+              .map(
+                (alt) => `
+              <div class="flex items-center justify-between gap-2 text-[11px] text-gray-300">
+                <span>${escapeHtml(alt.name)} · ${escapeHtml(alt.distance_km ?? alt.detour_km ?? "-")} km</span>
+                ${
+                  alt.google_maps_url
+                    ? `<a href="${escapeHtml(alt.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="text-amber-300 hover:underline shrink-0">Maps ↗</a>`
+                    : ""
+                }
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </details>`
+      : "";
+
+    const card = document.createElement("div");
+    card.className =
+      "rounded-lg p-3 border border-gray-800 bg-gray-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs cursor-pointer hover:border-cyan-500/50";
+    card.innerHTML = `
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="mono font-bold text-amber-400">Stop ${escapeHtml(stop.stop_number)} · ${escapeHtml(stop.at_km)} km</span>
+          <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] mono">Reserve: ${escapeHtml(reserveApplied)}%</span>
+          ${
+            isEstimated
+              ? `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-semibold">Est. Route Pin</span>`
+              : st
+              ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">Best Pick</span>`
+              : ""
+          }
+          ${!isEstimated && best ? `<span class="text-[10px] text-gray-500">${escapeHtml(best.reasonText)}</span>` : ""}
+        </div>
+        <p class="font-semibold text-white mt-0.5">${st ? escapeHtml(st.name) : "Highway Pitstop"}</p>
+        <p class="text-gray-400">Arrive: ${escapeHtml(stop.arrival_pct)}% → Charge to ${escapeHtml(stop.refill_to_pct)}% (~${escapeHtml(stop.estimated_stop_min)} min) · ${st ? escapeHtml(st.status) : ""}</p>
+        ${altHtml}
+      </div>
+      ${
+        st && st.google_maps_url
+          ? `<a href="${escapeHtml(st.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded bg-amber-400 text-gray-950 font-bold text-center shrink-0 hover:bg-amber-300">Maps ↗</a>`
+          : ""
+      }
+    `;
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      openPitstopDrawer(stop, st, reserveApplied, isEstimated);
+    });
+    container.appendChild(card);
+  });
+}
+
+function syncPitstopsForRoute(idx, selected, tripData) {
+  const container = document.getElementById("pitstopsContainer");
+  if (!container) return;
+
+  if (Array.isArray(selected.stops) && selected.stops.length > 0) {
+    renderPitstopCardsAndMarkers(selected.stops, tripData, false);
+    return;
+  }
+
+  if (idx === 0 && tripData?.pitstop_plan?.stops) {
+    renderPitstopCardsAndMarkers(tripData.pitstop_plan.stops, tripData, !tripData.pitstop_plan.needs_pitstop);
+    return;
+  }
+
+  const coords = Array.isArray(selected.path_coordinates) ? selected.path_coordinates : [];
+  const baseStops = tripData?.pitstop_plan?.stops || [];
+  if (!baseStops.length || coords.length < 4) {
+    rebuildRouteEndpointMarkers(tripData);
+    return;
+  }
+
+  const estimatedStops = baseStops.map((stop, i) => {
+    const ratio = (i + 1) / (baseStops.length + 1);
+    const pt = coords[Math.min(coords.length - 1, Math.floor(coords.length * ratio))];
+    const atKm = Number(((selected.distance_km || 0) * ratio).toFixed(1));
+    return {
+      ...stop,
+      at_km: atKm,
+      search_coord: pt,
+      primary_station: {
+        ...(stop.primary_station || {}),
+        name: `${selected.label} — Est. Stop ${i + 1}`,
+        status: "Estimated Corridor Pin (Verify Live Chargers)",
+        lat: pt[0],
+        lon: pt[1],
+        google_maps_url: `https://www.google.com/maps/search/EV+charging+station/@${pt[0]},${pt[1]},13z`,
+      },
+      alternatives: [],
+    };
+  });
+
+  renderPitstopCardsAndMarkers(estimatedStops, tripData, true);
+}
+
 function renderRouteOptions(data) {
   altRouteLayers.forEach((layer) => {
     if (map && map.hasLayer(layer)) map.removeLayer(layer);
@@ -457,7 +806,7 @@ function renderRouteOptions(data) {
       dashArray: isActive ? null : "8, 8",
     }).addTo(map);
 
-    layer.on("click", () => selectRouteOption(idx, data));
+    layer.on("click", () => selectRouteOption(idx, data, true));
     altRouteLayers.push(layer);
   });
 
@@ -490,6 +839,9 @@ function selectRouteOption(idx, tripData, restartArrow = true) {
   document.getElementById("resDist").innerText = `${selected.distance_km} km`;
   document.getElementById("resTime").innerText =
     `${tripData.route.total_duration_with_stops_hrs} hrs (Drive: ${selected.duration_hrs}h)`;
+  syncRouteCostSummary(selected, tripData);
+  syncPitstopsForRoute(idx, selected, tripData);
+  syncCockpitOverlay(tripData);
 
   const panel = document.getElementById("route-options-panel");
   const countEl = document.getElementById("route-options-count");
@@ -529,10 +881,10 @@ function selectRouteOption(idx, tripData, restartArrow = true) {
 
 function renderResults(data) {
   const { route, range_analysis: ra, pitstop_plan: pp } = data;
+  latestTripData = data;
   currentWeatherSegments = Array.isArray(route.weather_segments) ? route.weather_segments : [];
   document.getElementById("resultsPanel").classList.remove("hidden");
 
-  // Metrics
   document.getElementById("resDist").innerText = `${route.distance_km} km`;
   document.getElementById("resTime").innerText =
     `${route.total_duration_with_stops_hrs} hrs (Drive: ${route.driving_duration_hrs}h)`;
@@ -547,8 +899,12 @@ function renderResults(data) {
 
   const imp = ra.impact_breakdown_km;
   const userSpeed = document.getElementById("avgSpeed").value;
-  const verdictText = data.powertrain_verdict ? ` · Verdict: <b>${escapeHtml(data.powertrain_verdict)}</b>` : "";
-  const costText = data.cost_summary ? ` · Est. Total: <b>₹${escapeHtml(data.cost_summary.total_estimated_inr)}</b>` : "";
+  const verdictText = data.powertrain_verdict
+    ? ` · Verdict: <b>${escapeHtml(data.powertrain_verdict)}</b>`
+    : "";
+  const costText = data.cost_summary
+    ? ` · Est. Total: <b>₹${escapeHtml(data.cost_summary.total_estimated_inr)}</b>`
+    : "";
   document.getElementById("impactBox").innerHTML = `
     <span>AC Impact: <b>${imp.ac_usage} km</b></span>
     <span>Speed (${userSpeed} vs 75 km/h): <b>${imp.speed_vs_75kmh} km</b></span>
@@ -561,77 +917,14 @@ function renderResults(data) {
 
   renderRouteOptions(data);
 
-  L.circleMarker(route.start_coord, {
-    radius: 8, fillColor: "#4ADE80", color: "#111827", weight: 2, fillOpacity: 1,
-  }).bindPopup(`<b>Start:</b> ${escapeHtml(route.source)}`).addTo(markersLayer);
-
-  L.circleMarker(route.end_coord, {
-    radius: 8, fillColor: "#F87171", color: "#111827", weight: 2, fillOpacity: 1,
-  }).bindPopup(`<b>Destination:</b> ${escapeHtml(route.destination)}`).addTo(markersLayer);
-
-  // Pitstops List & Markers
-  const container = document.getElementById("pitstopsContainer");
-  container.innerHTML = "";
-
-  if (!pp.needs_pitstop) {
-    container.innerHTML = `
-      <div class="rounded-lg p-3 border border-green-700/50 bg-green-950/30 text-green-300 text-xs sm:text-sm">
-        Direct trip possible! You can reach <b>${escapeHtml(route.destination)}</b> without stopping.
-      </div>`;
-  } else {
-    pp.stops.forEach((stop) => {
-      const best = getBestStation(stop);
-      const st = best ? best.station : stop.primary_station;
-      const reserveApplied = pp.reserve_pct ?? Number(document.getElementById("reservePct")?.value || 15);
-      const alts = Array.isArray(stop.alternatives)
-        ? stop.alternatives.filter((a) => !st || a.name !== st.name)
-        : [];
-
-      if (st) {
-        L.circleMarker([st.lat, st.lon], {
-          radius: 9, fillColor: "#FBBF24", color: "#111827", weight: 2, fillOpacity: 1,
-        })
-          .bindPopup(
-            `<b>Stop ${stop.stop_number} (${stop.at_km} km) · Best Pick:</b><br>${escapeHtml(st.name)}<br>Est. ${stop.estimated_stop_min} min`
-          )
-          .addTo(markersLayer);
-      }
-
-      const altHtml = alts.length
-        ? `<details class="mt-2">
-            <summary class="cursor-pointer text-[11px] text-sky-300 hover:text-sky-200 select-none">
-              View ${alts.length} backup station${alts.length > 1 ? "s" : ""}
-            </summary>
-            <div class="mt-1.5 space-y-1 pl-2 border-l border-gray-800">
-              ${alts.map((alt) => `
-                <div class="flex items-center justify-between gap-2 text-[11px] text-gray-300">
-                  <span>${escapeHtml(alt.name)} · ${escapeHtml(alt.distance_km ?? alt.detour_km ?? "-")} km</span>
-                  ${alt.google_maps_url ? `<a href="${escapeHtml(alt.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="text-amber-300 hover:underline shrink-0">Maps ↗</a>` : ""}
-                </div>
-              `).join("")}
-            </div>
-          </details>`
-        : "";
-
-      const card = document.createElement("div");
-      card.className = "rounded-lg p-3 border border-gray-800 bg-gray-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs";
-      card.innerHTML = `
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="mono font-bold text-amber-400">Stop ${stop.stop_number} · ${stop.at_km} km</span>
-            <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] mono">Reserve: ${escapeHtml(reserveApplied)}%</span>
-            ${st ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">Best Pick</span>` : ""}
-            ${best ? `<span class="text-[10px] text-gray-500">${escapeHtml(best.reasonText)}</span>` : ""}
-          </div>
-          <p class="font-semibold text-white mt-0.5">${st ? escapeHtml(st.name) : "Highway Pitstop"}</p>
-          <p class="text-gray-400">Arrive: ${stop.arrival_pct}% → Charge to ${stop.refill_to_pct}% (~${stop.estimated_stop_min} min) · ${st ? escapeHtml(st.status) : ""}</p>
-          ${altHtml}
-        </div>
-        ${st ? `<a href="${escapeHtml(st.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded bg-amber-400 text-gray-950 font-bold text-center shrink-0 hover:bg-amber-300">Maps ↗</a>` : ""}
-      `;
-      container.appendChild(card);
-    });
-  }
+  const activeOpt = currentRouteOptions[activeRouteIndex] || {
+    label: "Primary Route",
+    distance_km: route.distance_km,
+    duration_hrs: route.driving_duration_hrs,
+    path_coordinates: route.path_coordinates,
+  };
+  syncPitstopsForRoute(activeRouteIndex, activeOpt, data);
+  syncCockpitOverlay(data);
 
   if (routeLayer) {
     map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
@@ -658,11 +951,14 @@ window.addEventListener("beforeunload", stopLiveLocation);
 // --- Offline Last-Trip Save & Auto-Restore ---
 function saveLastTrip(data, context = null) {
   try {
-    localStorage.setItem(LAST_TRIP_KEY, JSON.stringify({
-      savedAt: new Date().toLocaleString(),
-      trip: data,
-      context,
-    }));
+    localStorage.setItem(
+      LAST_TRIP_KEY,
+      JSON.stringify({
+        savedAt: new Date().toLocaleString(),
+        trip: data,
+        context,
+      })
+    );
   } catch (e) {
     console.warn("Could not save trip offline:", e);
   }
@@ -683,11 +979,10 @@ function restoreLastTripIfAvailable() {
   }
 }
 
-// Auto-restore last planned trip on page load
 restoreLastTripIfAvailable();
 
 // --- Real-World Feedback Submission ---
-document.getElementById("fbSubmitBtn").addEventListener("click", async () => {
+document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
   const statusEl = document.getElementById("fbStatus");
   const btn = document.getElementById("fbSubmitBtn");
   const actualKm = parseFloat(document.getElementById("fbActualKm").value);
