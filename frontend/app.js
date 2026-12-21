@@ -10,6 +10,11 @@ let activeDrawerCoord = null;
 let isCockpitMode = false;
 const markersLayer = L.layerGroup();
 
+const selectedLocationCoords = {
+  sourceCity: null,
+  destCity: null,
+};
+
 // Real GPS Live Tracking state
 let gpsWatchId = null;
 let liveUserMarker = null;
@@ -479,6 +484,9 @@ function renderLocationSuggestions(inputId, boxId, candidates) {
       const picked = candidates[Number(btn.getAttribute("data-loc-idx"))];
       if (!picked) return;
       input.value = picked.label;
+      if (Number.isFinite(picked.lat) && Number.isFinite(picked.lon)) {
+        selectedLocationCoords[inputId] = [picked.lat, picked.lon];
+      }
       hideLocationSuggestions(boxId);
     });
   });
@@ -493,7 +501,7 @@ async function fetchLocationSuggestions(query) {
 
   const q = raw.toLowerCase().includes("india") ? raw : `${raw}, India`;
   const url =
-    `https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&addressdetails=1&limit=6&q=` +
+    `https://nominatim.openstreetmap.org/search?format=json&accept-language=en&countrycodes=in&addressdetails=1&limit=6&q=` +
     encodeURIComponent(q);
 
   try {
@@ -530,7 +538,10 @@ function attachLocationAutocomplete(inputId, boxId) {
     locationSearchTimers.set(inputId, timer);
   };
 
-  input.addEventListener("input", triggerSearch);
+  input.addEventListener("input", () => {
+    selectedLocationCoords[inputId] = null;
+    triggerSearch();
+  });
   input.addEventListener("focus", () => {
     if (input.value.trim().length >= 2) triggerSearch();
   });
@@ -596,6 +607,8 @@ async function calculateTrip() {
     car_id: document.getElementById("carSelect").value,
     source_city: document.getElementById("sourceCity").value.trim(),
     destination_city: document.getElementById("destCity").value.trim(),
+    source_coord: selectedLocationCoords.sourceCity,
+    dest_coord: selectedLocationCoords.destCity,
     current_pct: parseFloat(document.getElementById("currentPct").value),
     reserve_pct: Number(document.getElementById("reservePct")?.value || 15),
     avg_speed_kmh: parseFloat(document.getElementById("avgSpeed").value),

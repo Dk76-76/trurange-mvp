@@ -21,6 +21,8 @@ class TripPlanRequest(BaseModel):
     payload_kg: float = Field(default=150.0, ge=50.0, le=600.0)
     reserve_pct: float = Field(default=15.0, ge=5.0, le=40.0)
     include_alternatives: bool = True
+    source_coord: list[float] | None = None
+    dest_coord: list[float] | None = None
 
 class FeedbackRequest(BaseModel):
     car_id: str

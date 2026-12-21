@@ -12,6 +12,7 @@ from backend.routing_service import (
     get_live_temperature,
     get_osrm_route,
     get_route_weather_segments,
+    resolve_location,
 )
 from backend.schemas import FeedbackRequest, RangeRequest, TripPlanRequest
 from backend.supabase_client import insert_row
@@ -80,9 +81,14 @@ def plan_trip(req: TripPlanRequest):
     if car is None:
         raise HTTPException(status_code=404, detail="Car ID not found.")
 
-    # 1. Geocode start & destination (cached)
-    start_lat, start_lon, start_full = get_city_coordinates(req.source_city)
-    end_lat, end_lon, end_full = get_city_coordinates(req.destination_city)
+    # 1. Resolve start & destination using selected coords (if provided) + cached geocoder fallback
+    source_coord = getattr(req, "source_coord", None)
+    dest_coord = getattr(req, "dest_coord", None)
+    try:
+        start_lat, start_lon, start_full = resolve_location(req.source_city, source_coord)
+        end_lat, end_lon, end_full = resolve_location(req.destination_city, dest_coord)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     # 2. Fetch real highway routes (primary + alternatives) from OSRM
     distance_km, drive_hrs, full_coords, expressway_pct, route_options = get_osrm_route(

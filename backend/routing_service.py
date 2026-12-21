@@ -1,5 +1,6 @@
 import math
 import os
+import re
 import time
 import requests
 from fastapi import HTTPException
@@ -13,6 +14,11 @@ CACHE_TTL_SECONDS = {
     "geocode": 86400,
     "weather": 1800,
     "pitstops": 43200,
+}
+
+NOMINATIM_HEADERS = {
+    "User-Agent": "TruRange-Navigator/2.0 (support@trurange.in)",
+    "Accept": "application/json",
 }
 
 
@@ -36,24 +42,6 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return round(2 * r * math.asin(math.sqrt(a)), 1)
 
-import re
-try:
-        resp = requests.get(
-            "https://nominatim.openstreetmap.org/search",
-            params={
-                "q": query,
-                "format": "json",
-                "countrycodes": "in",
-                "limit": 6,
-                "addressdetails": 1,
-            },
-            headers=headers,
-            timeout=10,
-        )
-        resp.raise_for_status()
-        data = resp.json() or []
-except Exception:
-        data = []
 
 def _parse_lat_lon_query(city_name: str):
     match = re.match(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$", city_name or "")
@@ -65,44 +53,63 @@ def _parse_lat_lon_query(city_name: str):
     return None
 
 
-def get_city_coordinates(city_name: str):
-    raw = (city_name or "").strip()
-    if not raw:
-        raise ValueError("City name cannot be empty.")
+def _normalize_city_queries(city_name: str) -> list[str]:
+    cleaned = " ".join(str(city_name or "").strip().split())
+    if not cleaned:
+        return []
+    parts = [p.strip() for p in cleaned.split(",") if p.strip()]
+    candidates = [cleaned]
+    if len(parts) >= 2:
+        candidates.append(f"{parts[0]}, {parts[-1]}")
+        candidates.append(parts[0])
+    if "india" not in cleaned.lower() and parts:
+        candidates.append(f"{parts[0]}, India")
 
-    # 1. Direct lat, lon pin support (e.g. "27.54, 71.92")
-    direct = _parse_lat_lon_query(raw)
-    if direct:
-        return direct
+    seen = set()
+    out = []
+    for q in candidates:
+        key = q.lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(q)
+    return out
 
+
+def _geocode_single_query(query_text: str):
+    cache_key = f"geocode:{query_text.lower()}"
+    cached = _get_cache(cache_key)
+    if cached is not None:
+        return cached
+
+    raw = query_text.strip()
     has_region_hint = "," in raw
-    query = raw if "india" in raw.lower() else f"{raw}, India"
+    q = raw if "india" in raw.lower() else f"{raw}, India"
     tokens = [
         t.strip().lower()
         for t in re.split(r"[,\s]+", raw)
         if len(t.strip()) >= 3 and t.strip().lower() != "india"
     ]
 
-    headers = {"User-Agent": "TruRange-Navigator/2.0 (support@trurange.in)"}
-    candidates = []
-
     try:
-        with httpx.Client(timeout=10.0, headers=headers) as client:
-            resp = client.get(
-                "https://nominatim.openstreetmap.org/search",
-                params={
-                    "q": query,
-                    "format": "json",
-                    "countrycodes": "in",
-                    "limit": 6,
-                    "addressdetails": 1,
-                },
-            )
-            resp.raise_for_status()
-            data = resp.json() or []
+        resp = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={
+                "q": q,
+                "format": "json",
+                "accept-language": "en",
+                "countrycodes": "in",
+                "limit": 6,
+                "addressdetails": 1,
+            },
+            headers=NOMINATIM_HEADERS,
+            timeout=10,
+        )
+        resp.raise_for_status()
+        data = resp.json() or []
     except Exception:
         data = []
 
+    candidates = []
     for item in data:
         try:
             lat = float(item["lat"])
@@ -117,25 +124,58 @@ def get_city_coordinates(city_name: str):
 
         score = float(item.get("importance") or 0.0)
         if has_region_hint:
-            # Penalize candidates that miss user-supplied district/state hints
             matched = sum(1 for tok in tokens[1:] if tok in blob)
             score += matched * 2.5
             if matched == 0 and len(tokens) > 1:
                 score -= 2.0
 
-        # Slight preference for populated places/villages/towns over random POIs
         osm_type = str(item.get("type") or "").lower()
         if osm_type in {"village", "town", "city", "hamlet", "suburb"}:
             score += 0.4
 
-        candidates.append((score, lat, lon))
+        label = item.get("display_name") or query_text
+        candidates.append((score, lat, lon, label))
 
-    if candidates:
-        candidates.sort(key=lambda x: x[0], reverse=True)
-        _, best_lat, best_lon = candidates[0]
-        return (best_lat, best_lon)
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    _, best_lat, best_lon, best_label = candidates[0]
+    result = (best_lat, best_lon, best_label)
+    _set_cache(cache_key, result, "geocode")
+    return result
+
+
+def get_city_coordinates(city_name: str):
+    raw = (city_name or "").strip()
+    if not raw:
+        raise ValueError("City name cannot be empty.")
+
+    direct = _parse_lat_lon_query(raw)
+    if direct:
+        return (direct[0], direct[1], raw)
+
+    for candidate_q in _normalize_city_queries(raw):
+        resolved = _geocode_single_query(candidate_q)
+        if resolved is not None:
+            return resolved
 
     raise ValueError(f"Could not resolve location: {city_name}")
+
+
+def resolve_location(city_name: str, coord=None):
+    if isinstance(coord, (list, tuple)) and len(coord) == 2:
+        try:
+            lat = float(coord[0])
+            lon = float(coord[1])
+            if -90 <= lat <= 90 and -180 <= lon <= 180:
+                label = (city_name or "").strip() or f"{lat:.4f}, {lon:.4f}"
+                return (lat, lon, label)
+        except (TypeError, ValueError):
+            pass
+
+    return get_city_coordinates(city_name)
+
 
 def _estimate_expressway_pct(route_obj: dict, distance_km: float, duration_hrs: float) -> float:
     keywords = (
@@ -291,8 +331,7 @@ def _get_nearest_town_name(lat: float, lon: float) -> str:
     try:
         rev_url = "https://nominatim.openstreetmap.org/reverse"
         rev_params = {"lat": lat, "lon": lon, "format": "json"}
-        headers = {"User-Agent": "TruRangeApp/1.0 (contact@trurange.in)"}
-        rev_data = requests.get(rev_url, params=rev_params, headers=headers, timeout=6).json()
+        rev_data = requests.get(rev_url, params=rev_params, headers=NOMINATIM_HEADERS, timeout=6).json()
         addr = rev_data.get("address", {})
         return (
             addr.get("town")
