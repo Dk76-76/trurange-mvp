@@ -103,6 +103,13 @@
     <aside class="lg:col-span-4 border-r border-gray-800 bg-gray-900 p-5 overflow-y-auto space-y-5">
       <div>
         <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">1. Vehicle</h2>
+        <input
+          type="text"
+          id="carSearchInput"
+          placeholder="Search brand or model (e.g. Tata, Mahindra, Nexon)..."
+          autocomplete="off"
+          class="w-full mb-2 bg-gray-950 border border-gray-700 rounded-lg px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-400"
+        />
         <select id="carSelect" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400">
           <option value="">Loading 111 Indian cars...</option>
         </select>
@@ -115,6 +122,20 @@
           <label class="block text-xs text-gray-400 mb-1">Start City</label>
           <input type="text" id="sourceCity" value="Navsari"
             class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div class="relative">
+          <label class="block text-xs text-gray-400 mb-1">Start City</label>
+          <input type="text" id="sourceCity" value="Navsari" autocomplete="off"
+            class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+          <div id="sourceSuggestions"
+            class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-60 overflow-y-auto rounded-lg bg-slate-950 border border-cyan-500/40 shadow-2xl divide-y divide-slate-800"></div>
+        </div>
+        <div class="relative">
+          <label class="block text-xs text-gray-400 mb-1">Destination City</label>
+          <input type="text" id="destCity" value="Jaipur" autocomplete="off"
+            class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+          <div id="destSuggestions"
+            class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-60 overflow-y-auto rounded-lg bg-slate-950 border border-cyan-500/40 shadow-2xl divide-y divide-slate-800"></div>
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Destination City</label>

@@ -288,37 +288,179 @@ function stopLiveLocation() {
   }
   updateLiveStatusUI("GPS Off", false);
 }
+function compareCarsBrandSorted(a, b) {
+  const brandCmp = String(a.brand || "").localeCompare(String(b.brand || ""), undefined, {
+    sensitivity: "base",
+  });
+  if (brandCmp !== 0) return brandCmp;
 
-// Load Cars
+  const modelCmp = String(a.model || "").localeCompare(String(b.model || ""), undefined, {
+    sensitivity: "base",
+  });
+  if (modelCmp !== 0) return modelCmp;
+
+  return String(a.variant || "").localeCompare(String(b.variant || ""), undefined, {
+    sensitivity: "base",
+  });
+}
+
+function renderCarOptions(query = "", preferredCarId = null) {
+  const select = document.getElementById("carSelect");
+  if (!select) return;
+
+  const q = String(query || "").trim().toLowerCase();
+  const previousSelected = preferredCarId || select.value || "EV02";
+
+  const filtered = allCars.filter((car) => {
+    if (!q) return true;
+    const hay = `${car.brand || ""} ${car.model || ""} ${car.variant || ""} ${car.powertrain_type || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  select.innerHTML = "";
+
+  if (filtered.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = `No vehicles found for "${query}"`;
+    select.appendChild(opt);
+    updateCarBadge();
+    return;
+  }
+
+  ["EV", "Hybrid", "Petrol", "Diesel"].forEach((type) => {
+    const groupCars = filtered
+      .filter((c) => c.powertrain_type === type)
+      .sort(compareCarsBrandSorted);
+
+    if (groupCars.length > 0) {
+      const optgroup = document.createElement("optgroup");
+      optgroup.label = `${type} (${groupCars.length})`;
+      groupCars.forEach((car) => {
+        const opt = document.createElement("option");
+        opt.value = car.car_id;
+        opt.textContent = `${car.brand} ${car.model} — ${car.variant}`;
+        if (car.car_id === previousSelected) opt.selected = true;
+        optgroup.appendChild(opt);
+      });
+      select.appendChild(optgroup);
+    }
+  });
+
+  if (!select.value && select.options.length > 0) {
+    select.selectedIndex = 0;
+  }
+  updateCarBadge();
+}
+
 async function loadCars() {
   try {
     const res = await fetch(`${API_BASE}/cars`);
     const data = await res.json();
-    allCars = data.cars || [];
+    allCars = Array.isArray(data.cars) ? [...data.cars].sort(compareCarsBrandSorted) : [];
 
     const select = document.getElementById("carSelect");
-    select.innerHTML = "";
+    const searchInput = document.getElementById("carSearchInput");
 
-    ["EV", "Hybrid", "Petrol", "Diesel"].forEach((type) => {
-      const groupCars = allCars.filter((c) => c.powertrain_type === type);
-      if (groupCars.length > 0) {
-        const optgroup = document.createElement("optgroup");
-        optgroup.label = `${type} (${groupCars.length})`;
-        groupCars.forEach((car) => {
-          const opt = document.createElement("option");
-          opt.value = car.car_id;
-          opt.textContent = `${car.brand} ${car.model} — ${car.variant}`;
-          if (car.car_id === "EV02") opt.selected = true;
-          optgroup.appendChild(opt);
-        });
-        select.appendChild(optgroup);
-      }
+    renderCarOptions("", "EV02");
+
+    select?.addEventListener("change", updateCarBadge);
+    searchInput?.addEventListener("input", (e) => {
+      renderCarOptions(e.target.value, select?.value);
     });
-
-    updateCarBadge();
-    select.addEventListener("change", updateCarBadge);
   } catch (err) {
-    document.getElementById("carSelect").innerHTML = `<option>Backend Offline — Check API</option>`;
+    const select = document.getElementById("carSelect");
+    if (select) {
+      select.innerHTML = `<option>Backend Offline — Check API</option>`;
+    }
+  }
+}
+
+function compareCarsBrandSorted(a, b) {
+  const brandCmp = String(a.brand || "").localeCompare(String(b.brand || ""), undefined, {
+    sensitivity: "base",
+  });
+  if (brandCmp !== 0) return brandCmp;
+
+  const modelCmp = String(a.model || "").localeCompare(String(b.model || ""), undefined, {
+    sensitivity: "base",
+  });
+  if (modelCmp !== 0) return modelCmp;
+
+  return String(a.variant || "").localeCompare(String(b.variant || ""), undefined, {
+    sensitivity: "base",
+  });
+}
+
+function renderCarOptions(query = "", preferredCarId = null) {
+  const select = document.getElementById("carSelect");
+  if (!select) return;
+
+  const q = String(query || "").trim().toLowerCase();
+  const previousSelected = preferredCarId || select.value || "EV02";
+
+  const filtered = allCars.filter((car) => {
+    if (!q) return true;
+    const hay = `${car.brand || ""} ${car.model || ""} ${car.variant || ""} ${car.powertrain_type || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  select.innerHTML = "";
+
+  if (filtered.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = `No vehicles found for "${query}"`;
+    select.appendChild(opt);
+    updateCarBadge();
+    return;
+  }
+
+  ["EV", "Hybrid", "Petrol", "Diesel"].forEach((type) => {
+    const groupCars = filtered
+      .filter((c) => c.powertrain_type === type)
+      .sort(compareCarsBrandSorted);
+
+    if (groupCars.length > 0) {
+      const optgroup = document.createElement("optgroup");
+      optgroup.label = `${type} (${groupCars.length})`;
+      groupCars.forEach((car) => {
+        const opt = document.createElement("option");
+        opt.value = car.car_id;
+        opt.textContent = `${car.brand} ${car.model} — ${car.variant}`;
+        if (car.car_id === previousSelected) opt.selected = true;
+        optgroup.appendChild(opt);
+      });
+      select.appendChild(optgroup);
+    }
+  });
+
+  if (!select.value && select.options.length > 0) {
+    select.selectedIndex = 0;
+  }
+  updateCarBadge();
+}
+
+async function loadCars() {
+  try {
+    const res = await fetch(`${API_BASE}/cars`);
+    const data = await res.json();
+    allCars = Array.isArray(data.cars) ? [...data.cars].sort(compareCarsBrandSorted) : [];
+
+    const select = document.getElementById("carSelect");
+    const searchInput = document.getElementById("carSearchInput");
+
+    renderCarOptions("", "EV02");
+
+    select?.addEventListener("change", updateCarBadge);
+    searchInput?.addEventListener("input", (e) => {
+      renderCarOptions(e.target.value, select?.value);
+    });
+  } catch (err) {
+    const select = document.getElementById("carSelect");
+    if (select) {
+      select.innerHTML = `<option>Backend Offline — Check API</option>`;
+    }
   }
 }
 
