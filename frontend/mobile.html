@@ -32,7 +32,7 @@
         <div id="carMenuHead"><input id="carSearchInput" type="search" placeholder="Search brand or model" autocomplete="off"><button id="carMenuClose" class="ghost" type="button" style="padding:0 14px">Close</button></div>
         <ul id="carOptionsList"></ul>
       </div>
-      <select id="carSelect" hidden></select>
+      <input type="hidden" id="carSelect" value="EV01">
     </div>
     <span id="carSpecsBadge"></span>
     <label for="sourceCity">From</label>
@@ -122,11 +122,6 @@ function vv(){R.style.setProperty('--vvh',(window.visualViewport?visualViewport.
 if(window.visualViewport)visualViewport.addEventListener('resize',vv);vv();
 $('carMenuClose').onclick=()=>$('carDropdownBtn').click();
 $('carDropdownBtn').addEventListener('click',()=>setTimeout(()=>{if(!$('carDropdownMenu').classList.contains('hidden'))$('carSearchInput').focus()},60));
-// default vehicle
-const sel=$('carSelect');
-function pick(){if(sel.dataset.set)return;const o=[...sel.options].find(o=>/venue/i.test(o.text)&&/diesel/i.test(o.text)&&/\bMT\b/i.test(o.text));
- if(o){sel.dataset.set=1;sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));const l=$('carDropdownLabel');if(/select|choose/i.test(l.textContent))l.textContent=o.text}}
-new MutationObserver(pick).observe(sel,{childList:true});pick();
 // raw coordinates -> "Destination Pin"
 const C=/-?\d+\.\d{3,},\s*-?\d+\.\d{3,}/,CG=new RegExp(C,'g');
 function scrub(n){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode())if(C.test(t.nodeValue))t.nodeValue=t.nodeValue.replace(CG,'Destination Pin')}
