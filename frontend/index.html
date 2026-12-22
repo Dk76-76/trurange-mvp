@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>TruRange — Drive Far. Drive Sure.</title>
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="apple-touch-icon" href="./logo.png" />
@@ -13,15 +13,16 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#070d19" />
-
   <script>
-  if (window.innerWidth <= 768 && !window.location.search.includes("desktop=1")) {
-    window.location.replace("./mobile.html");
-  }
-</script>
-
+    (function () {
+      const isTouchPhone = Math.min(window.screen.width, window.screen.height) <= 768;
+      if (isTouchPhone && !window.location.search.includes("desktop=1")) {
+        window.location.replace("./mobile.html");
+      }
+    })();
+  </script>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+<body class="min-h-dvh flex flex-col bg-slate-950 text-slate-100 safe-area-body">
 
   <!-- Pitstop Drawer -->
   <div id="pitstopDrawer" class="fixed inset-x-0 bottom-0 z-50 hidden bg-slate-950/95 border-t border-cyan-500/40 rounded-t-2xl p-4 sm:p-5 shadow-2xl backdrop-blur">
@@ -91,7 +92,7 @@
       <div class="flex items-center gap-2">
         <h1 class="text-base sm:text-xl font-bold tracking-tight text-white">TruRange</h1>
         <span class="hidden sm:inline-flex text-[10px] mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
-          Temp UI v1
+          Drive Ready
         </span>
       </div>
       <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">Drive Far. Drive Sure. Every Kilometer Calculated.</p>
@@ -108,22 +109,23 @@
     </div>
   </header>
 
-  <!-- Main Workspace: Map first on mobile, sidebar left on desktop -->
+  <!-- Main Workspace -->
   <main class="flex-1 flex flex-col lg:grid lg:grid-cols-12">
 
     <!-- Map + Results -->
-    <section class="order-1 lg:order-2 lg:col-span-8 flex flex-col relative min-h-[52vh] lg:min-h-[calc(100vh-61px)]">
+    <section class="order-1 lg:order-2 lg:col-span-8 flex flex-col relative min-h-[54dvh] lg:min-h-[calc(100dvh-61px)]">
       <div class="gps-pill-bar flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-950/85 border-b border-slate-800/80 z-[420]">
         <span id="gpsStatus" class="text-xs font-semibold text-sky-300 truncate">GPS Off</span>
         <span class="text-[10px] mono text-slate-400 shrink-0">Live Telemetry</span>
       </div>
 
-      <div id="map" class="flex-1 min-h-[300px] w-full"></div>
-
-      <button id="recenterGpsBtn" type="button" title="My Location"
-        class="absolute right-3 bottom-4 z-[450] bg-slate-950/95 hover:bg-slate-800 text-cyan-300 border border-cyan-500/50 rounded-full w-11 h-11 flex items-center justify-center shadow-xl cursor-pointer text-lg">
-        ◎
-      </button>
+      <div class="relative flex-1 min-h-[300px] w-full">
+        <div id="map" class="w-full h-full"></div>
+        <button id="recenterGpsBtn" type="button" title="My Location"
+          class="absolute right-3 bottom-4 z-[450] bg-slate-950/95 hover:bg-slate-800 text-cyan-300 border border-cyan-500/50 rounded-full w-11 h-11 flex items-center justify-center shadow-xl cursor-pointer text-lg">
+          ◎
+        </button>
+      </div>
 
       <!-- Multi-Route Switcher -->
       <div id="route-options-panel" class="route-options-panel bg-slate-950 border-t border-slate-800 px-4 py-2.5" style="display: none;">
@@ -135,7 +137,7 @@
       </div>
 
       <!-- Results Panel -->
-      <div id="resultsPanel" class="hidden bg-slate-900 border-t border-slate-800 p-4 sm:p-5 space-y-4 max-h-[46vh] overflow-y-auto">
+      <div id="resultsPanel" class="hidden bg-slate-900 border-t border-slate-800 p-4 sm:p-5 space-y-4 max-h-[45dvh] overflow-y-auto">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
             <p class="text-[11px] text-slate-400">Trip Distance</p>
