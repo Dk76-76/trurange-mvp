@@ -373,7 +373,11 @@ function selectCarById(carId, closeMenu = true) {
   const car = allCars.find((c) => c.car_id === carId) || allCars[0];
   if (!car) return;
 
-  if (hiddenInput) hiddenInput.value = car.car_id;
+  const resolvedId = car.car_id || "EV01";
+  if (hiddenInput) {
+    hiddenInput.value = resolvedId;
+    hiddenInput.setAttribute("value", resolvedId);
+  }
   if (labelEl) labelEl.textContent = `${car.brand} ${car.model} — ${car.variant}`;
   updateCarBadge();
   if (closeMenu) setCarMenuOpen(false);
@@ -648,8 +652,13 @@ async function calculateTrip() {
   const errorBox = document.getElementById("errorBox");
   errorBox.classList.add("hidden");
 
+  const carId =
+    document.getElementById("carSelect")?.value?.trim() ||
+    allCars[0]?.car_id ||
+    "EV01";
+
   const payload = {
-    car_id: document.getElementById("carSelect").value,
+    car_id: carId,
     source_city: document.getElementById("sourceCity").value.trim(),
     destination_city: document.getElementById("destCity").value.trim(),
     source_coord: selectedLocationCoords.sourceCity,
