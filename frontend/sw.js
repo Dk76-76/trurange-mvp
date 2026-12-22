@@ -1,76 +1,36 @@
-const CACHE_NAME = "trurange-pwa-v4";
-const STATIC_ASSETS = [
-  "./",
-  "./index.html",
-  "./mobile.html",
-  "./style.css",
-  "./app.js",
-  "./manifest.json",
-  "./logo.png"
-];
+const V = 'trurange-shell-v2';
+const SHELL = ['/', '/index.html', '/mobile.html', '/style.css', '/app.js', '/manifest.json'];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)));
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(V).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))));
   self.skipWaiting();
 });
 
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
+// Purge every older cache on activate
+self.addEventListener('activate', e => {
+  e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== V).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
-  const url = req.url;
+// Manual purge: navigator.serviceWorker.controller.postMessage('purge')
+self.addEventListener('message', e => {
+  if (e.data === 'purge') caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
+});
 
-  if (
-    url.includes("modal.run") ||
-    url.includes("127.0.0.1:8000") ||
-    url.includes("tile.openstreetmap.org") ||
-    url.includes("basemaps.cartocdn.com")
-  ) {
-    return;
-  }
-
-  const reqUrl = new URL(url);
-  const isSameOrigin = reqUrl.origin === self.location.origin;
-  const isAppShell =
-    isSameOrigin &&
-    (req.mode === "navigate" ||
-      req.destination === "document" ||
-      req.destination === "script" ||
-      req.destination === "style" ||
-      /\.(html|js|css|json)$/i.test(reqUrl.pathname));
-
-  if (isAppShell) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(async () => (await caches.match(req)) || caches.match("./index.html"))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok && isSameOrigin) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-        }
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  // Bypass API (Modal), map tiles, weather, geocoding and anything cross-origin; never cache non-GET
+  if (r.method !== 'GET' || u.origin !== self.location.origin) return;
+  // Network-first for the app shell, cache as offline fallback
+  e.respondWith(
+    fetch(r)
+      .then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(V).then(c => c.put(r, copy)); }
         return res;
-      });
-    })
+      })
+      .catch(() => caches.match(r).then(m => m || caches.match(r.mode === 'navigate' ? '/index.html' : r)))
   );
 });
