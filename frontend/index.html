@@ -12,12 +12,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#111827" />
+  <meta name="theme-color" content="#070d19" />
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
 
-  <!-- In-App Pitstop Drawer -->
-  <div id="pitstopDrawer" class="fixed inset-x-0 bottom-0 z-50 hidden bg-slate-950/95 border-t border-cyan-500/40 rounded-t-2xl p-5 shadow-2xl backdrop-blur">
+  <!-- Pitstop Drawer -->
+  <div id="pitstopDrawer" class="fixed inset-x-0 bottom-0 z-50 hidden bg-slate-950/95 border-t border-cyan-500/40 rounded-t-2xl p-4 sm:p-5 shadow-2xl backdrop-blur">
     <div class="max-w-4xl mx-auto space-y-3">
       <div class="flex items-start justify-between gap-4">
         <div>
@@ -26,14 +26,12 @@
           <p id="drawerStationMeta" class="text-xs text-slate-400 mt-0.5"></p>
         </div>
         <button id="closePitstopDrawerBtn" type="button"
-          class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 cursor-pointer">
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 cursor-pointer">
           Close
         </button>
       </div>
-
       <div id="drawerAltsList" class="space-y-1.5 text-xs text-slate-300"></div>
-
-      <div class="pt-2 flex flex-wrap items-center gap-3">
+      <div class="pt-1 flex flex-wrap items-center gap-2.5">
         <a id="drawerMapsLink" href="#" target="_blank" rel="noopener noreferrer"
           class="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs">
           Open in Google Maps ↗
@@ -46,134 +44,225 @@
     </div>
   </div>
 
-  <!-- Floating CarPlay HUD (Map stays visible behind it) -->
+  <!-- Cockpit Floating HUD -->
   <div id="cockpitHud" class="fixed inset-x-3 bottom-3 z-[60] hidden pointer-events-none">
-    <div class="max-w-5xl mx-auto rounded-2xl bg-slate-950/90 border border-cyan-500/40 backdrop-blur-md p-4 shadow-2xl pointer-events-auto">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-2.5 mb-3">
-        <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
-          <span class="text-xs mono uppercase tracking-wider text-cyan-400">Cockpit Live</span>
-          <span id="cockpitRouteTitle" class="text-sm font-bold text-white ml-1">Ready to Drive</span>
+    <div class="max-w-5xl mx-auto rounded-2xl bg-slate-950/95 border border-cyan-500/40 backdrop-blur-md p-3.5 sm:p-4 shadow-2xl pointer-events-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2 mb-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
+          <span class="text-[11px] mono uppercase tracking-wider text-cyan-400 shrink-0">Cockpit Live</span>
+          <span id="cockpitRouteTitle" class="text-xs sm:text-sm font-bold text-white truncate">Ready to Drive</span>
         </div>
-        <div class="flex items-center gap-3 text-xs text-slate-400">
+        <div class="flex items-center gap-3 text-[11px] text-slate-400 mono">
           <span id="cockpitCost">Est. Total: --</span>
           <span id="cockpitReserve">Reserve: 15%</span>
         </div>
       </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="rounded-xl bg-slate-900/90 border border-cyan-500/30 p-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="rounded-xl bg-slate-900/90 border border-cyan-500/30 p-2.5">
           <p class="text-[10px] uppercase tracking-wider text-slate-400">Range Band</p>
-          <p id="cockpitRangeBand" class="text-xl font-bold mono text-cyan-300 mt-0.5">-- km</p>
-          <p id="cockpitExpected" class="text-xs text-slate-400">Expected: -- km</p>
+          <p id="cockpitRangeBand" class="text-lg font-bold mono text-cyan-300">-- km</p>
+          <p id="cockpitExpected" class="text-[11px] text-slate-400">Expected: -- km</p>
         </div>
-
-        <div class="rounded-xl bg-slate-900/90 border border-amber-400/30 p-3">
+        <div class="rounded-xl bg-slate-900/90 border border-amber-400/30 p-2.5">
           <p class="text-[10px] uppercase tracking-wider text-slate-400">Next Pitstop</p>
-          <p id="cockpitNextStop" class="text-base font-bold text-amber-300 mt-0.5 truncate">Direct Trip</p>
-          <p id="cockpitNextStopMeta" class="text-xs text-slate-400 truncate">No charging stop required</p>
+          <p id="cockpitNextStop" class="text-sm font-bold text-amber-300 truncate">Direct Trip</p>
+          <p id="cockpitNextStopMeta" class="text-[11px] text-slate-400 truncate">No charging stop required</p>
         </div>
-
-        <div class="rounded-xl bg-slate-900/90 border border-emerald-400/30 p-3">
+        <div class="rounded-xl bg-slate-900/90 border border-emerald-400/30 p-2.5">
           <p class="text-[10px] uppercase tracking-wider text-slate-400">Live Weather & GPS</p>
-          <p id="cockpitTemp" class="text-xl font-bold mono text-emerald-300 mt-0.5">-- °C</p>
-          <p id="cockpitGps" class="text-xs text-slate-400 truncate">GPS Off</p>
+          <p id="cockpitTemp" class="text-lg font-bold mono text-emerald-300">-- °C</p>
+          <p id="cockpitGps" class="text-[11px] text-slate-400 truncate">GPS Off</p>
         </div>
       </div>
     </div>
   </div>
 
- <header class="border-b border-gray-800 bg-gray-900/95 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-50">
-    <div>
-      <h1 class="text-lg sm:text-xl font-bold tracking-tight">TruRange</h1>
-      <p class="text-[11px] text-gray-400">Drive Far. Drive Sure. Every Kilometer Calculated.</p>
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-950/95 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sticky top-0 z-50 backdrop-blur">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2">
+        <h1 class="text-base sm:text-xl font-bold tracking-tight text-white">TruRange</h1>
+        <span class="hidden sm:inline-flex text-[10px] mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
+          Temp UI v1
+        </span>
+      </div>
+      <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">Drive Far. Drive Sure. Every Kilometer Calculated.</p>
     </div>
-    <div class="flex items-center gap-2 text-xs mono">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <button id="toggleCockpitBtn" type="button"
-        class="text-[11px] sm:text-xs mono bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 px-2.5 sm:px-3 py-1.5 rounded-full cursor-pointer">
+        class="text-[11px] sm:text-xs mono bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 px-2.5 sm:px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap">
         Cockpit Mode
       </button>
       <button id="reportIncidentBtn" type="button"
-        class="text-[11px] sm:text-xs mono bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-2.5 sm:px-3 py-1.5 rounded-full cursor-pointer">
+        class="text-[11px] sm:text-xs mono bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-2.5 sm:px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap">
         Report Incident
       </button>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12">
+  <!-- Main Workspace: Map first on mobile, sidebar left on desktop -->
+  <main class="flex-1 flex flex-col lg:grid lg:grid-cols-12">
 
-    <!-- Left Controls -->
-    <aside class="lg:col-span-4 border-r border-gray-800 bg-gray-900 p-5 overflow-y-auto space-y-5">
+    <!-- Map + Results -->
+    <section class="order-1 lg:order-2 lg:col-span-8 flex flex-col relative min-h-[52vh] lg:min-h-[calc(100vh-61px)]">
+      <div class="gps-pill-bar flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-950/85 border-b border-slate-800/80 z-[420]">
+        <span id="gpsStatus" class="text-xs font-semibold text-sky-300 truncate">GPS Off</span>
+        <span class="text-[10px] mono text-slate-400 shrink-0">Live Telemetry</span>
+      </div>
+
+      <div id="map" class="flex-1 min-h-[300px] w-full"></div>
+
+      <button id="recenterGpsBtn" type="button" title="My Location"
+        class="absolute right-3 bottom-4 z-[450] bg-slate-950/95 hover:bg-slate-800 text-cyan-300 border border-cyan-500/50 rounded-full w-11 h-11 flex items-center justify-center shadow-xl cursor-pointer text-lg">
+        ◎
+      </button>
+
+      <!-- Multi-Route Switcher -->
+      <div id="route-options-panel" class="route-options-panel bg-slate-950 border-t border-slate-800 px-4 py-2.5" style="display: none;">
+        <div class="route-options-header flex items-center justify-between text-xs text-slate-300 mb-2">
+          <span class="font-semibold">Select Highway Corridor</span>
+          <small id="route-options-count" class="text-cyan-400 mono"></small>
+        </div>
+        <div id="route-options-bar" class="route-options-bar flex gap-2 overflow-x-auto pb-1"></div>
+      </div>
+
+      <!-- Results Panel -->
+      <div id="resultsPanel" class="hidden bg-slate-900 border-t border-slate-800 p-4 sm:p-5 space-y-4 max-h-[46vh] overflow-y-auto">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <p class="text-[11px] text-slate-400">Trip Distance</p>
+            <p id="resDist" class="text-base sm:text-lg font-bold mono text-white">-- km</p>
+            <p id="resTime" class="text-[11px] text-slate-500">-- hrs total</p>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <p class="text-[11px] text-slate-400">Range Band</p>
+            <p id="resBand" class="text-sm sm:text-base font-bold mono text-cyan-300">-- km</p>
+            <p id="resExpected" class="text-[11px] text-slate-500">Expected: -- km</p>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <p class="text-[11px] text-slate-400">Pitstops Needed</p>
+            <p id="resStops" class="text-base sm:text-lg font-bold mono text-amber-300">--</p>
+            <p id="resStopTime" class="text-[11px] text-slate-500">-- min total</p>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <p class="text-[11px] text-slate-400">Route Weather</p>
+            <p id="resTemp" class="text-base sm:text-lg font-bold mono text-emerald-300">-- °C</p>
+            <p class="text-[11px] text-slate-500">Live Open-Meteo</p>
+          </div>
+        </div>
+
+        <div id="impactBox" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs flex flex-wrap gap-x-4 gap-y-1.5 mono text-slate-300"></div>
+
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pitstops & Best Chargers</h3>
+          <button id="toggleArrowBtn" type="button" onclick="routeAnimPlaying ? stopRouteArrowAnimation() : startRouteArrowAnimation(false)"
+            class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 cursor-pointer">
+            Pause Arrow
+          </button>
+        </div>
+
+        <div id="pitstopsContainer" class="space-y-2.5"></div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Report Actual Range</h3>
+            <span class="text-[11px] text-slate-500">Helps improve TruRange</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Actual km</label>
+              <input type="number" id="fbActualKm" placeholder="e.g. 310" step="0.1"
+                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">End %</label>
+              <input type="number" id="fbEndPct" placeholder="e.g. 15" min="0" max="95"
+                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div class="flex items-end">
+              <button id="fbSubmitBtn" type="button"
+                class="w-full py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">
+                Submit
+              </button>
+            </div>
+          </div>
+          <p id="fbStatus" class="hidden text-xs"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls Drawer -->
+    <aside class="order-2 lg:order-1 lg:col-span-4 border-t lg:border-t-0 lg:border-r border-slate-800 bg-slate-900 p-4 sm:p-5 lg:overflow-y-auto space-y-4">
       <div>
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">1. Vehicle</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">1. Vehicle</h2>
         <div class="relative" id="carDropdownWrapper">
           <input type="hidden" id="carSelect" value="EV02" />
           <button id="carDropdownBtn" type="button"
-            class="w-full bg-gray-950 border border-gray-700 hover:border-sky-400 rounded-lg px-3.5 py-2.5 text-sm text-white flex items-center justify-between gap-2 cursor-pointer text-left">
+            class="w-full bg-slate-950 border border-slate-700 hover:border-cyan-400 rounded-xl px-3.5 py-2.5 text-sm text-white flex items-center justify-between gap-2 cursor-pointer text-left">
             <span id="carDropdownLabel" class="truncate">Loading 111 Indian cars...</span>
-            <span class="text-gray-400 text-xs shrink-0">▾</span>
+            <span class="text-slate-400 text-xs shrink-0">▾</span>
           </button>
 
           <div id="carDropdownMenu"
             class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl bg-slate-950 border border-cyan-500/40 shadow-2xl overflow-hidden">
             <div class="p-2 border-b border-slate-800 bg-slate-900/80">
               <input id="carSearchInput" type="text" placeholder="Search Tata, Mahindra, Nexon..." autocomplete="off"
-                class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-400" />
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
             </div>
             <div id="carOptionsList" class="max-h-64 overflow-y-auto divide-y divide-slate-900"></div>
           </div>
         </div>
-        <p id="carSpecsBadge" class="text-xs text-gray-400 mt-2 mono">Select a vehicle to view specs</p>
+        <p id="carSpecsBadge" class="text-xs text-slate-400 mt-2 mono">Select a vehicle to view specs</p>
       </div>
 
-      <div class="border-t border-gray-800 pt-4 space-y-3">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400">2. Route</h2>
+      <div class="border-t border-slate-800 pt-4 space-y-3">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">2. Route</h2>
 
         <div class="relative">
           <div class="flex items-center justify-between mb-1">
             <label for="sourceCity" class="text-xs text-slate-300">Start City / Village</label>
             <button id="pickStartMapBtn" type="button"
-              class="text-[11px] text-cyan-300 hover:text-cyan-200 underline underline-offset-2 cursor-pointer">
+              class="text-[11px] px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 cursor-pointer">
               On map
             </button>
           </div>
           <input id="sourceCity" type="text" placeholder="e.g. Navsari" autocomplete="off"
-            class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-400" />
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
           <div id="sourceSuggestions"
-            class="hidden absolute left-0 right-0 top-full mt-1 z-40 rounded-lg bg-slate-950 border border-slate-700 shadow-xl overflow-hidden divide-y divide-slate-800"></div>
+            class="hidden absolute left-0 right-0 top-full mt-1 z-40 rounded-xl bg-slate-950 border border-slate-700 shadow-xl overflow-hidden divide-y divide-slate-800"></div>
         </div>
 
         <div class="relative">
           <div class="flex items-center justify-between mb-1">
             <label for="destCity" class="text-xs text-slate-300">Destination City / Village</label>
             <button id="pickDestMapBtn" type="button"
-              class="text-[11px] text-cyan-300 hover:text-cyan-200 underline underline-offset-2 cursor-pointer">
+              class="text-[11px] px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 cursor-pointer">
               On map
             </button>
           </div>
           <input id="destCity" type="text" placeholder="e.g. Saputara or Jaipur" autocomplete="off"
-            class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-400" />
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
           <div id="destSuggestions"
-            class="hidden absolute left-0 right-0 top-full mt-1 z-40 rounded-lg bg-slate-950 border border-slate-700 shadow-xl overflow-hidden divide-y divide-slate-800"></div>
+            class="hidden absolute left-0 right-0 top-full mt-1 z-40 rounded-xl bg-slate-950 border border-slate-700 shadow-xl overflow-hidden divide-y divide-slate-800"></div>
         </div>
       </div>
 
-      <div class="border-t border-gray-800 pt-4 space-y-4">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400">3. Conditions</h2>
+      <div class="border-t border-slate-800 pt-4 space-y-3.5">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">3. Conditions</h2>
 
         <div>
           <div class="flex justify-between text-xs mb-1">
-            <span class="text-gray-400">Current Battery / Fuel</span>
-            <span id="pctVal" class="mono font-bold">95%</span>
+            <span class="text-slate-400">Current Battery / Fuel</span>
+            <span id="pctVal" class="mono font-bold text-white">95%</span>
           </div>
-          <input type="range" id="currentPct" min="10" max="100" value="95" class="w-full cursor-pointer" />
+          <input type="range" id="currentPct" min="10" max="100" value="95" class="w-full accent-cyan-400 cursor-pointer" />
         </div>
 
         <div>
           <div class="flex justify-between text-xs text-slate-300 mb-1">
             <label for="reservePct">Safety Reserve (Min Arrival %)</label>
-            <span id="reserveVal" class="font-semibold text-cyan-400">15%</span>
+            <span id="reserveVal" class="font-semibold text-cyan-400 mono">15%</span>
           </div>
           <input id="reservePct" type="range" min="10" max="30" value="15" step="1"
             class="w-full accent-cyan-400 cursor-pointer" />
@@ -181,23 +270,23 @@
 
         <div>
           <div class="flex justify-between text-xs mb-1">
-            <span class="text-gray-400">Cruising Speed</span>
-            <span id="speedVal" class="mono font-bold">85 km/h</span>
+            <span class="text-slate-400">Cruising Speed</span>
+            <span id="speedVal" class="mono font-bold text-white">85 km/h</span>
           </div>
-          <input type="range" id="avgSpeed" min="50" max="120" step="5" value="85" class="w-full cursor-pointer" />
+          <input type="range" id="avgSpeed" min="50" max="120" step="5" value="85" class="w-full accent-cyan-400 cursor-pointer" />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="acOn" class="block text-xs text-gray-400 mb-1">AC</label>
-            <select id="acOn" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white">
+            <label for="acOn" class="block text-xs text-slate-400 mb-1">AC</label>
+            <select id="acOn" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
               <option value="1" selected>ON</option>
               <option value="0">OFF</option>
             </select>
           </div>
           <div>
-            <label for="payloadKg" class="block text-xs text-gray-400 mb-1">Load</label>
-            <select id="payloadKg" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white">
+            <label for="payloadKg" class="block text-xs text-slate-400 mb-1">Load</label>
+            <select id="payloadKg" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
               <option value="80">Solo (~80 kg)</option>
               <option value="200" selected>2-3 People (~200 kg)</option>
               <option value="320">4 People + Bags (~320 kg)</option>
@@ -208,98 +297,12 @@
       </div>
 
       <button id="planBtn" type="button"
-        class="w-full py-3 rounded-lg bg-sky-500 hover:bg-sky-400 text-gray-950 font-bold text-sm transition cursor-pointer">
+        class="w-full py-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-sm transition cursor-pointer shadow-lg shadow-cyan-500/10">
         Calculate TruRange & Route
       </button>
 
-      <p id="errorBox" class="hidden text-xs text-red-400 bg-red-950/50 border border-red-800 rounded-lg p-3"></p>
+      <p id="errorBox" class="hidden text-xs text-red-400 bg-red-950/50 border border-red-800 rounded-xl p-3"></p>
     </aside>
-
-    <!-- Right Map + Results -->
-    <section class="lg:col-span-8 flex flex-col relative">
-      <div class="gps-pill-bar">
-        <span id="gpsStatus" class="text-xs font-semibold text-sky-300">GPS Off</span>
-      </div>
-
-      <div id="map" class="flex-1"></div>
-      
-      <button id="recenterGpsBtn" type="button" title="My Location"
-        class="absolute right-3 top-12 z-[450] bg-slate-900/90 hover:bg-slate-800 text-cyan-300 border border-cyan-500/40 rounded-full w-10 h-10 flex items-center justify-center shadow-lg cursor-pointer text-base">
-        ◎
-      </button>
-
-      <!-- Multi-Route Comparison Switcher -->
-      <div id="route-options-panel" class="route-options-panel" style="display: none;">
-        <div class="route-options-header">
-          <span>Select Highway Corridor</span>
-          <small id="route-options-count"></small>
-        </div>
-        <div id="route-options-bar" class="route-options-bar"></div>
-      </div>
-
-      <div id="resultsPanel" class="hidden bg-gray-900 border-t border-gray-800 p-5 space-y-4 max-h-[45vh] overflow-y-auto">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
-            <p class="text-[11px] text-gray-400">Trip Distance</p>
-            <p id="resDist" class="text-lg font-bold mono">-- km</p>
-            <p id="resTime" class="text-[11px] text-gray-500">-- hrs total</p>
-          </div>
-          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
-            <p class="text-[11px] text-gray-400">Range Band</p>
-            <p id="resBand" class="text-base font-bold mono">-- km</p>
-            <p id="resExpected" class="text-[11px] text-gray-500">Expected: -- km</p>
-          </div>
-          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
-            <p class="text-[11px] text-gray-400">Pitstops Needed</p>
-            <p id="resStops" class="text-lg font-bold mono">--</p>
-            <p id="resStopTime" class="text-[11px] text-gray-500">-- min total</p>
-          </div>
-          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
-            <p class="text-[11px] text-gray-400">Route Weather</p>
-            <p id="resTemp" class="text-lg font-bold mono">-- °C</p>
-            <p class="text-[11px] text-gray-500">Live Open-Meteo</p>
-          </div>
-        </div>
-
-        <div id="impactBox" class="bg-gray-950 border border-gray-800 rounded-lg p-3 text-xs flex flex-wrap gap-4 mono text-gray-300"></div>
-
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Pitstops & Best Chargers</h3>
-          <button id="toggleArrowBtn" type="button" onclick="routeAnimPlaying ? stopRouteArrowAnimation() : startRouteArrowAnimation(false)"
-            class="text-[11px] px-2.5 py-1 rounded bg-gray-800 hover:bg-gray-700 text-sky-300 border border-gray-700 cursor-pointer">
-            Pause Arrow
-          </button>
-        </div>
-
-        <div id="pitstopsContainer" class="space-y-2.5"></div>
-
-        <div class="bg-gray-950 border border-gray-800 rounded-lg p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Report Actual Range</h3>
-            <span class="text-[11px] text-gray-500">Helps improve TruRange</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <div>
-              <label class="block text-[11px] text-gray-400 mb-1">Actual km</label>
-              <input type="number" id="fbActualKm" placeholder="e.g. 310" step="0.1"
-                class="w-full bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-gray-400 mb-1">End %</label>
-              <input type="number" id="fbEndPct" placeholder="e.g. 15" min="0" max="95"
-                class="w-full bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
-            </div>
-            <div class="flex items-end">
-              <button id="fbSubmitBtn" type="button"
-                class="w-full py-1.5 rounded bg-sky-500 hover:bg-sky-400 text-gray-950 font-bold text-xs cursor-pointer">
-                Submit
-              </button>
-            </div>
-          </div>
-          <p id="fbStatus" class="hidden text-xs"></p>
-        </div>
-      </div>
-    </section>
   </main>
 
   <script src="app.js"></script>
