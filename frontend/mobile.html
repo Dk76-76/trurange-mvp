@@ -12,89 +12,93 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#070d19" />
+  <meta name="theme-color" content="#050912" />
 </head>
-<body class="mobile-shell min-h-dvh w-full overflow-x-hidden bg-slate-950 text-slate-100 flex flex-col safe-area-body">
+<body class="mobile-shell h-dvh w-full overflow-hidden bg-[#050912] text-slate-100 flex flex-col safe-area-body">
 
   <!-- Map Stage -->
-  <div class="mobile-map-stage relative w-full h-[46dvh] min-h-[240px] shrink-0">
+  <div class="mobile-map-stage relative w-full flex-1 min-h-[240px]">
     <div id="map" class="w-full h-full"></div>
 
-    <!-- Top Floating GPS Status Pill -->
+    <!-- Floating Top Chrome -->
     <div class="absolute top-3 left-3 right-3 z-[450] flex items-center justify-between gap-2 pointer-events-none">
-      <div class="pointer-events-auto bg-slate-950/90 backdrop-blur border border-slate-700/80 rounded-full px-3 py-1.5 flex items-center gap-2 shadow-xl max-w-[70%]">
-        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
-        <span id="gpsStatus" class="text-[11px] font-semibold text-sky-300 truncate">GPS Off</span>
+      <div class="pointer-events-auto glass-panel rounded-full px-3 py-1.5 flex items-center gap-2 shadow-xl max-w-[68%]">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span id="gpsStatus" class="text-[11px] font-semibold text-sky-300 truncate mono">GPS Off</span>
       </div>
       <div class="flex items-center gap-1.5 pointer-events-auto">
         <button id="reportIncidentBtn" type="button"
-          class="bg-amber-500/20 backdrop-blur border border-amber-500/50 text-amber-300 text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-xl">
+          class="glass-panel bg-amber-500/20 border-amber-400/50 text-amber-300 text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-xl">
           + Alert
         </button>
         <a href="./index.html?desktop=1"
-          class="bg-slate-900/90 border border-slate-700 text-slate-300 text-[11px] px-2.5 py-1.5 rounded-full">
+          class="glass-panel text-slate-300 text-[11px] px-2.5 py-1.5 rounded-full">
           Web
         </a>
       </div>
     </div>
 
-    <!-- Re-center GPS Button -->
+    <!-- My Location Floating Button -->
     <button id="recenterGpsBtn" type="button" title="My Location"
-      class="absolute right-3 bottom-3 z-[450] bg-slate-950/95 text-cyan-300 border border-cyan-500/50 rounded-full w-11 h-11 flex items-center justify-center shadow-2xl text-lg">
+      class="absolute right-3 bottom-3 z-[450] glass-panel text-cyan-300 border-cyan-400/50 rounded-full w-11 h-11 flex items-center justify-center shadow-2xl text-lg">
       ◎
     </button>
   </div>
 
-  <!-- Mobile Sheet (Scrollable on both Portrait & Landscape) -->
-  <div id="mobileSheet" class="mobile-sheet relative z-[500] bg-slate-950 border-t border-cyan-500/30 rounded-t-2xl shadow-2xl flex-1 flex flex-col min-h-0">
-    <div class="flex justify-center py-2 shrink-0">
-      <div class="w-10 h-1 rounded-full bg-slate-700"></div>
+  <!-- Mobile Bottom Sheet (Becomes Right Panel in Landscape) -->
+  <div id="mobileSheet"
+    class="mobile-sheet relative z-[500] glass-panel border-t border-cyan-500/30 rounded-t-3xl shadow-2xl flex flex-col max-h-[54dvh]">
+    <div class="flex justify-center py-2 shrink-0 mobile-handle">
+      <div class="w-10 h-1 rounded-full bg-slate-600/80"></div>
     </div>
 
     <!-- Tab 1: Plan -->
-    <div id="tabPlan" class="px-4 pb-3 overflow-y-auto space-y-3 flex-1">
-      <div class="relative" id="carDropdownWrapper">
+    <div id="tabPlan" class="px-4 pb-3 overflow-y-auto space-y-3 flex-1 custom-scroll">
+      <!-- Car Picker Trigger (Opens Full-Screen Modal) -->
+      <div id="carDropdownWrapper">
         <input type="hidden" id="carSelect" value="EV02" />
         <button id="carDropdownBtn" type="button"
-          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white flex items-center justify-between">
+          class="w-full bg-slate-950/90 border border-slate-700/80 rounded-2xl px-4 py-3 text-xs font-semibold text-white flex items-center justify-between gap-2 text-left">
           <span id="carDropdownLabel" class="truncate">Loading cars...</span>
-          <span class="text-slate-400">▾</span>
+          <span class="text-cyan-400 text-[11px] shrink-0">Change ▾</span>
         </button>
-        <div id="carDropdownMenu" class="hidden absolute left-0 right-0 bottom-full mb-1 z-50 rounded-xl bg-slate-950 border border-cyan-500/40 shadow-2xl overflow-hidden">
-          <div class="p-2 border-b border-slate-800">
-            <input id="carSearchInput" type="text" placeholder="Search car..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
-          </div>
-          <div id="carOptionsList" class="max-h-48 overflow-y-auto divide-y divide-slate-900"></div>
-        </div>
-        <p id="carSpecsBadge" class="text-[10px] text-slate-400 mt-1 mono"></p>
+        <p id="carSpecsBadge" class="text-[10px] text-slate-400 mt-1 px-1 mono"></p>
       </div>
 
-      <div class="grid grid-cols-1 gap-2">
+      <!-- Start / Destination -->
+      <div class="space-y-2">
         <div class="relative flex items-center gap-2">
-          <input id="sourceCity" type="text" placeholder="Start city / village"
-            class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white" />
-          <button id="pickStartMapBtn" type="button" class="text-[11px] px-2.5 py-2.5 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">On map</button>
-          <div id="sourceSuggestions" class="hidden absolute left-0 right-0 bottom-full mb-1 z-50 rounded-xl bg-slate-950 border border-slate-700 shadow-xl divide-y divide-slate-800"></div>
+          <input id="sourceCity" type="text" placeholder="Start city, village, or lat, lon" autocomplete="off"
+            class="flex-1 bg-slate-950/90 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+          <button id="pickStartMapBtn" type="button"
+            class="text-[11px] font-medium px-3 py-2.5 rounded-2xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">
+            Pin
+          </button>
+          <div id="sourceSuggestions" class="hidden absolute left-0 right-0 bottom-full mb-1.5 z-50 rounded-2xl bg-[#090f1d] border border-slate-700 shadow-2xl divide-y divide-slate-800"></div>
         </div>
 
         <div class="relative flex items-center gap-2">
-          <input id="destCity" type="text" placeholder="Destination city / village"
-            class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white" />
-          <button id="pickDestMapBtn" type="button" class="text-[11px] px-2.5 py-2.5 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">On map</button>
-          <div id="destSuggestions" class="hidden absolute left-0 right-0 bottom-full mb-1 z-50 rounded-xl bg-slate-950 border border-slate-700 shadow-xl divide-y divide-slate-800"></div>
+          <input id="destCity" type="text" placeholder="Destination or Google Maps lat, lon" autocomplete="off"
+            class="flex-1 bg-slate-950/90 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+          <button id="pickDestMapBtn" type="button"
+            class="text-[11px] font-medium px-3 py-2.5 rounded-2xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">
+            Pin
+          </button>
+          <div id="destSuggestions" class="hidden absolute left-0 right-0 bottom-full mb-1.5 z-50 rounded-2xl bg-[#090f1d] border border-slate-700 shadow-2xl divide-y divide-slate-800"></div>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 pt-1">
-        <div>
+      <!-- Sliders -->
+      <div class="grid grid-cols-2 gap-3 pt-0.5">
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-2.5">
           <div class="flex justify-between text-[10px] text-slate-400 mb-1">
-            <span>Battery/Fuel</span><span id="pctVal" class="mono text-white">95%</span>
+            <span>Fuel / Batt</span><span id="pctVal" class="mono font-bold text-white tabular-nums">95%</span>
           </div>
           <input type="range" id="currentPct" min="10" max="100" value="95" class="w-full accent-cyan-400" />
         </div>
-        <div>
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-2.5">
           <div class="flex justify-between text-[10px] text-slate-400 mb-1">
-            <span>Speed</span><span id="speedVal" class="mono text-white">85 km/h</span>
+            <span>Speed</span><span id="speedVal" class="mono font-bold text-white tabular-nums">85 km/h</span>
           </div>
           <input type="range" id="avgSpeed" min="50" max="120" step="5" value="85" class="w-full accent-cyan-400" />
         </div>
@@ -105,69 +109,82 @@
       <select id="payloadKg" class="hidden"><option value="200" selected>200</option></select>
 
       <button id="planBtn" type="button"
-        class="w-full py-3 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs shadow-lg">
-        Calculate TruRange & Route
+        class="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 font-bold text-xs tracking-wide shadow-lg shadow-cyan-500/20">
+        Calculate TruRange &amp; Route
       </button>
-      <p id="errorBox" class="hidden text-[11px] text-red-400 bg-red-950/50 border border-red-800 rounded-lg p-2"></p>
+      <p id="errorBox" class="hidden text-[11px] text-red-300 bg-red-950/60 border border-red-800 rounded-xl p-2.5"></p>
     </div>
 
     <!-- Tab 2: Route & Stops -->
-    <div id="tabStats" class="hidden px-4 pb-3 overflow-y-auto space-y-3 flex-1">
+    <div id="tabStats" class="hidden px-4 pb-3 overflow-y-auto space-y-2.5 flex-1 custom-scroll">
       <div id="resultsPanel" class="space-y-2.5">
         <div class="grid grid-cols-2 gap-2">
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+          <div class="bg-slate-950/85 border border-slate-800 rounded-2xl p-2.5">
             <p class="text-[10px] text-slate-400">Distance / ETA</p>
-            <p id="resDist" class="text-sm font-bold mono">-- km</p>
-            <p id="resTime" class="text-[10px] text-slate-400">--</p>
+            <p id="resDist" class="text-sm font-bold mono tabular-nums">-- km</p>
+            <p id="resTime" class="text-[10px] text-slate-400 tabular-nums">--</p>
           </div>
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+          <div class="bg-slate-950/85 border border-slate-800 rounded-2xl p-2.5">
             <p class="text-[10px] text-slate-400">Range Band</p>
-            <p id="resBand" class="text-sm font-bold mono text-cyan-300">-- km</p>
-            <p id="resExpected" class="text-[10px] text-slate-400">--</p>
+            <p id="resBand" class="text-sm font-bold mono text-cyan-300 tabular-nums">-- km</p>
+            <p id="resExpected" class="text-[10px] text-slate-400 tabular-nums">--</p>
           </div>
         </div>
-        <div id="impactBox" class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-[10px] flex flex-wrap gap-2 mono text-slate-300"></div>
+        <div id="impactBox" class="bg-slate-950/85 border border-slate-800 rounded-xl p-2.5 text-[10px] flex flex-wrap gap-2 mono text-slate-300"></div>
+        <div id="route-options-panel" class="hidden"><div id="route-options-bar" class="flex gap-2 overflow-x-auto pb-1"></div></div>
         <div id="pitstopsContainer" class="space-y-2"></div>
-        <div id="route-options-panel" class="hidden"><div id="route-options-bar" class="flex gap-2 overflow-x-auto"></div></div>
         <span id="resStops" class="hidden"></span><span id="resStopTime" class="hidden"></span><span id="resTemp" class="hidden"></span>
       </div>
     </div>
 
     <!-- Bottom App Navigation Bar -->
-    <nav class="grid grid-cols-3 border-t border-slate-800 bg-slate-950 px-2 py-1.5 shrink-0">
-      <button type="button" onclick="showMobileTab('plan')" id="navPlan" class="text-[11px] font-semibold text-cyan-300 py-2 rounded-lg bg-cyan-500/10">Plan</button>
-      <button type="button" onclick="showMobileTab('stats')" id="navStats" class="text-[11px] font-semibold text-slate-400 py-2 rounded-lg">Route & Stops</button>
-      <button type="button" id="toggleCockpitBtn" class="text-[11px] font-semibold text-emerald-300 py-2 rounded-lg">Drive Mode</button>
+    <nav class="grid grid-cols-3 gap-1 border-t border-slate-800/80 bg-[#070c17] px-2 py-1.5 shrink-0">
+      <button type="button" onclick="showMobileTab('plan')" id="navPlan" class="text-[11px] font-semibold text-cyan-300 py-2 rounded-xl bg-cyan-500/15">Plan</button>
+      <button type="button" onclick="showMobileTab('stats')" id="navStats" class="text-[11px] font-semibold text-slate-400 py-2 rounded-xl">Route &amp; Stops</button>
+      <button type="button" id="toggleCockpitBtn" class="text-[11px] font-semibold text-emerald-300 py-2 rounded-xl">Drive Mode</button>
     </nav>
   </div>
 
-  <!-- Real Mobile Drive HUD (Shown when Drive Mode is active) -->
+  <!-- Full-Screen Mobile Car Picker Modal (Keyboard-Safe) -->
+  <div id="carDropdownMenu" class="hidden fixed inset-0 z-[900] bg-[#050912] flex flex-col safe-area-body">
+    <div class="p-3.5 border-b border-slate-800 flex items-center gap-2 shrink-0 bg-[#090f1d]">
+      <input id="carSearchInput" type="text" placeholder="Search Hyundai, Tata, Nexon, Venue..." autocomplete="off"
+        class="flex-1 bg-slate-950 border border-cyan-500/40 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+      <button id="closeCarModalBtn" type="button"
+        class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold shrink-0">
+        Done
+      </button>
+    </div>
+    <div id="carOptionsList" class="flex-1 overflow-y-auto divide-y divide-slate-800/70 px-2 pb-6"></div>
+  </div>
+
+  <!-- Mobile Drive Mode Floating HUD -->
   <div id="cockpitHud" class="fixed inset-x-2.5 bottom-3 z-[600] hidden">
-    <div class="rounded-2xl bg-slate-950/95 border border-cyan-500/50 backdrop-blur-md p-3 shadow-2xl space-y-2.5">
+    <div class="rounded-3xl glass-panel border-cyan-400/50 p-3 shadow-2xl space-y-2.5">
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <p class="text-[10px] mono uppercase text-cyan-400">Cockpit Live</p>
+          <p class="text-[10px] mono uppercase tracking-widest text-cyan-400">Cockpit Live</p>
           <p id="cockpitRouteTitle" class="text-xs font-bold text-white truncate">Ready to Drive</p>
         </div>
         <button type="button" id="exitMobileDriveBtn"
-          class="px-3 py-1.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40 text-[11px] font-semibold shrink-0">
+          class="px-3.5 py-1.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40 text-[11px] font-semibold shrink-0">
           Exit
         </button>
       </div>
       <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="rounded-xl bg-slate-900 border border-slate-800 p-2">
+        <div class="rounded-2xl bg-slate-950/85 border border-slate-800 p-2">
           <p class="text-[9px] text-slate-400 uppercase">Range</p>
-          <p id="cockpitRangeBand" class="text-xs font-bold mono text-cyan-300">--</p>
+          <p id="cockpitRangeBand" class="text-xs font-bold mono text-cyan-300 tabular-nums">--</p>
           <p id="cockpitExpected" class="text-[9px] text-slate-500 truncate">--</p>
         </div>
-        <div class="rounded-xl bg-slate-900 border border-slate-800 p-2">
+        <div class="rounded-2xl bg-slate-950/85 border border-slate-800 p-2">
           <p class="text-[9px] text-slate-400 uppercase">Next Stop</p>
           <p id="cockpitNextStop" class="text-xs font-bold text-amber-300 truncate">Direct</p>
           <p id="cockpitNextStopMeta" class="text-[9px] text-slate-500 truncate">--</p>
         </div>
-        <div class="rounded-xl bg-slate-900 border border-slate-800 p-2">
+        <div class="rounded-2xl bg-slate-950/85 border border-slate-800 p-2">
           <p class="text-[9px] text-slate-400 uppercase">GPS / Temp</p>
-          <p id="cockpitTemp" class="text-xs font-bold mono text-emerald-300">--°C</p>
+          <p id="cockpitTemp" class="text-xs font-bold mono text-emerald-300 tabular-nums">--°C</p>
           <p id="cockpitGps" class="text-[9px] text-slate-500 truncate">GPS Off</p>
         </div>
       </div>
@@ -184,23 +201,23 @@
       plan.classList.toggle("hidden", isStats);
       stats.classList.toggle("hidden", !isStats);
       navPlan.className = isStats
-        ? "text-[11px] font-semibold text-slate-400 py-2 rounded-lg"
-        : "text-[11px] font-semibold text-cyan-300 py-2 rounded-lg bg-cyan-500/10";
+        ? "text-[11px] font-semibold text-slate-400 py-2 rounded-xl"
+        : "text-[11px] font-semibold text-cyan-300 py-2 rounded-xl bg-cyan-500/15";
       navStats.className = isStats
-        ? "text-[11px] font-semibold text-cyan-300 py-2 rounded-lg bg-cyan-500/10"
-        : "text-[11px] font-semibold text-slate-400 py-2 rounded-lg";
-      setTimeout(() => {
-        if (typeof map !== "undefined" && map) map.invalidateSize();
-      }, 150);
+        ? "text-[11px] font-semibold text-cyan-300 py-2 rounded-xl bg-cyan-500/15"
+        : "text-[11px] font-semibold text-slate-400 py-2 rounded-xl";
+      setTimeout(() => { if (typeof map !== "undefined" && map) map.invalidateSize(); }, 150);
     }
 
     function refreshMapOnRotate() {
-      setTimeout(() => {
-        if (typeof map !== "undefined" && map) map.invalidateSize();
-      }, 220);
+      setTimeout(() => { if (typeof map !== "undefined" && map) map.invalidateSize(); }, 220);
     }
     window.addEventListener("orientationchange", refreshMapOnRotate);
     window.addEventListener("resize", refreshMapOnRotate);
+
+    document.getElementById("closeCarModalBtn")?.addEventListener("click", () => {
+      document.getElementById("carDropdownMenu")?.classList.add("hidden");
+    });
 
     document.getElementById("exitMobileDriveBtn")?.addEventListener("click", () => {
       document.getElementById("cockpitHud")?.classList.add("hidden");
