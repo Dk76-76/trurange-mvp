@@ -22,7 +22,14 @@ let lastGpsPoint = null;
 let isUserDriving = false;
 
 const LAST_TRIP_KEY = "trurange_last_trip";
+const INCIDENTS_CACHE_KEY = "trurange_incidents_cache";
 let lastTripContext = null;
+
+const INCIDENT_META = {
+  charger_down: { label: "Charger Down", emoji: "⚡", color: "#ef4444" },
+  roadblock: { label: "Roadblock", emoji: "🚧", color: "#f59e0b" },
+  hazard: { label: "Road Hazard", emoji: "⚠️", color: "#eab308" },
+};
 
 // Route arrow animation state
 let routeAnimPlaying = false;
@@ -120,7 +127,6 @@ markersLayer.addTo(map);
 
 const routeIncidentsLayer = L.layerGroup().addTo(map);
 
-
 // Slider UI listeners
 document.getElementById("currentPct")?.addEventListener("input", (e) => {
   const el = document.getElementById("pctVal");
@@ -147,6 +153,31 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function formatApiError(err, fallback = "Failed to plan trip.") {
+  if (!err) return fallback;
+  if (typeof err === "string") return err;
+  if (Array.isArray(err)) {
+    return err
+      .map((item) => {
+        if (typeof item === "string") return item;
+        const loc = Array.isArray(item?.loc) ? item.loc.slice(1).join(".") : "";
+        const msg = item?.msg || JSON.stringify(item);
+        return loc ? `${loc}: ${msg}` : msg;
+      })
+      .join(" · ");
+  }
+  if (typeof err === "object") {
+    if (err.detail !== undefined) return formatApiError(err.detail, fallback);
+    if (err.message) return String(err.message);
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return fallback;
+    }
+  }
+  return String(err);
 }
 
 function formatElevationBadge(tripData) {
@@ -626,7 +657,9 @@ async function calculateTrip() {
     current_pct: parseFloat(document.getElementById("currentPct").value),
     reserve_pct: Number(document.getElementById("reservePct")?.value || 15),
     avg_speed_kmh: parseFloat(document.getElementById("avgSpeed").value),
-    ac_on: parseInt(document.getElementById("acOn").value, 10),
+    ac_on: document.getElementById("acOn")?.type === "checkbox"
+      ? (document.getElementById("acOn").checked ? 1 : 0)
+      : parseInt(document.getElementById("acOn").value, 10),
     payload_kg: parseFloat(document.getElementById("payloadKg").value),
     include_alternatives: true,
   };
@@ -646,8 +679,10 @@ async function calculateTrip() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Failed to plan trip.");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(formatApiError(data.detail ?? data, `Request failed (${res.status})`));
+    }
 
     renderResults(data);
     lastTripContext = {
@@ -661,7 +696,7 @@ async function calculateTrip() {
     };
     saveLastTrip(data, lastTripContext);
   } catch (err) {
-    errorBox.innerText = err.message;
+    errorBox.innerText = formatApiError(err);
     errorBox.classList.remove("hidden");
   } finally {
     btn.disabled = false;
@@ -864,40 +899,24 @@ function setCockpitMode(enabled) {
   isCockpitMode = enabled;
   const btn = document.getElementById("toggleCockpitBtn");
   const hud = document.getElementById("cockpitHud");
-  const sidebar = document.querySelector("aside");
-  const mainSection = document.querySelector("main section");
   const resultsPanel = document.getElementById("resultsPanel");
   const routeOptsPanel = document.getElementById("route-options-panel");
 
+  document.body.classList.toggle("cockpit", isCockpitMode);
+
   if (isCockpitMode) {
-    sidebar?.classList.add("hidden");
     resultsPanel?.classList.add("hidden");
     if (routeOptsPanel) routeOptsPanel.style.display = "none";
-    mainSection?.classList.remove("lg:col-span-8");
-    mainSection?.classList.add("lg:col-span-12", "h-[calc(100vh-64px)]");
     hud?.classList.remove("hidden");
     syncCockpitOverlay();
-
-    if (btn) {
-      btn.textContent = "Exit Cockpit (OFF)";
-      btn.className =
-        "text-xs mono bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/50 px-3 py-1.5 rounded-full cursor-pointer font-semibold";
-    }
+    if (btn) btn.textContent = "Exit Cockpit (OFF)";
   } else {
-    sidebar?.classList.remove("hidden");
     if (latestTripData) resultsPanel?.classList.remove("hidden");
     if (routeOptsPanel) {
       routeOptsPanel.style.display = currentRouteOptions.length > 0 ? "block" : "none";
     }
-    mainSection?.classList.remove("lg:col-span-12", "h-[calc(100vh-64px)]");
-    mainSection?.classList.add("lg:col-span-8");
     hud?.classList.add("hidden");
-
-    if (btn) {
-      btn.textContent = "Cockpit Mode";
-      btn.className =
-        "text-xs mono bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 px-3 py-1.5 rounded-full cursor-pointer";
-    }
+    if (btn) btn.textContent = "Cockpit Mode";
   }
 
   setTimeout(() => {
@@ -1222,22 +1241,6 @@ function renderResults(data) {
   }
 }
 
-loadCars();
-
-// --- PWA Service Worker Registration ---
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("./sw.js")
-      .then(() => console.log("TruRange Service Worker registered"))
-      .catch((err) => console.log("SW registration failed:", err));
-  });
-}
-
-// Start live GPS tracking on load & clean up on unload
-window.addEventListener("load", startLiveLocation);
-window.addEventListener("beforeunload", stopLiveLocation);
-
 // --- Offline Last-Trip Save & Auto-Restore ---
 function saveLastTrip(data, context = null) {
   try {
@@ -1269,7 +1272,12 @@ function restoreLastTripIfAvailable() {
   }
 }
 
+loadCars();
 restoreLastTripIfAvailable();
+
+// Start live GPS tracking on load & clean up on unload
+window.addEventListener("load", startLiveLocation);
+window.addEventListener("beforeunload", stopLiveLocation);
 
 // --- Real-World Feedback Submission ---
 document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
@@ -1306,8 +1314,10 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
         notes: "",
       }),
     });
-    const out = await res.json();
-    if (!res.ok) throw new Error(out.detail || "Failed to save feedback.");
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(formatApiError(out.detail ?? out, "Failed to save feedback."));
+    }
 
     if (out.supabase_saved) {
       statusEl.innerText = `Saved to cloud! Est. full range: ${out.estimated_full_actual_km} km`;
@@ -1319,7 +1329,7 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
     document.getElementById("fbActualKm").value = "";
     document.getElementById("fbEndPct").value = "";
   } catch (err) {
-    statusEl.innerText = err.message;
+    statusEl.innerText = formatApiError(err);
     statusEl.classList.add("text-red-400");
   } finally {
     btn.disabled = false;
@@ -1328,15 +1338,8 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
 });
 
 // --- Incident Reporting Pins (Charger Down / Roadblock / Hazard) ---
-const INCIDENTS_CACHE_KEY = "trurange_incidents_cache";
 let mapPickTarget = null; // "sourceCity" | "destCity" | null
 let incidentMode = false;
-
-const INCIDENT_META = {
-  charger_down: { label: "Charger Down", emoji: "⚡", color: "#ef4444" },
-  roadblock: { label: "Roadblock", emoji: "🚧", color: "#f59e0b" },
-  hazard: { label: "Road Hazard", emoji: "⚠️", color: "#eab308" },
-};
 
 function renderIncidentPin(inc) {
   const meta = INCIDENT_META[inc.type] || INCIDENT_META.hazard;
@@ -1411,8 +1414,8 @@ async function syncRouteIncidents(tripData) {
 function resetMapPickButtons() {
   const startBtn = document.getElementById("pickStartMapBtn");
   const destBtn = document.getElementById("pickDestMapBtn");
-  if (startBtn) startBtn.textContent = "On map";
-  if (destBtn) destBtn.textContent = "On map";
+  if (startBtn) startBtn.textContent = "📍";
+  if (destBtn) destBtn.textContent = "📍";
 }
 
 function startMapPick(target) {
@@ -1430,7 +1433,7 @@ function startMapPick(target) {
   const activeBtn = document.getElementById(
     target === "sourceCity" ? "pickStartMapBtn" : "pickDestMapBtn"
   );
-  if (activeBtn) activeBtn.textContent = "Tap map...";
+  if (activeBtn) activeBtn.textContent = "…";
 }
 
 document.getElementById("pickStartMapBtn")?.addEventListener("click", () => startMapPick("sourceCity"));
