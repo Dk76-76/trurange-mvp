@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TruRange Mobile</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#070d19" />
+</head>
+<body class="h-screen w-screen overflow-hidden bg-slate-950 text-slate-100 flex flex-col">
+
+  <!-- Full-Screen Map Background -->
+  <div class="relative flex-1 w-full">
+    <div id="map" class="w-full h-full"></div>
+
+    <!-- Top Floating GPS Status Pill -->
+    <div class="absolute top-3 left-3 right-3 z-[450] flex items-center justify-between gap-2 pointer-events-none">
+      <div class="pointer-events-auto bg-slate-950/90 backdrop-blur border border-slate-700/80 rounded-full px-3.5 py-1.5 flex items-center gap-2 shadow-xl max-w-[70%]">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
+        <span id="gpsStatus" class="text-[11px] font-semibold text-sky-300 truncate">GPS Off</span>
+      </div>
+      <button id="reportIncidentBtn" type="button"
+        class="pointer-events-auto bg-amber-500/20 backdrop-blur border border-amber-500/50 text-amber-300 text-[11px] font-semibold px-3 py-1.5 rounded-full shadow-xl">
+        + Alert
+      </button>
+    </div>
+
+    <!-- Floating Re-center GPS Button -->
+    <button id="recenterGpsBtn" type="button" title="My Location"
+      class="absolute right-3 bottom-4 z-[450] bg-slate-950/95 text-cyan-300 border border-cyan-500/50 rounded-full w-11 h-11 flex items-center justify-center shadow-2xl text-lg">
+      ◎
+    </button>
+  </div>
+
+  <!-- Mobile Bottom Sheet (Controls & Results) -->
+  <div id="mobileSheet" class="relative z-[500] bg-slate-950 border-t border-cyan-500/30 rounded-t-2xl shadow-2xl flex flex-col max-h-[52vh]">
+    <!-- Sheet Drag Handle -->
+    <div class="flex justify-center py-2">
+      <div class="w-10 h-1 rounded-full bg-slate-700"></div>
+    </div>
+
+    <!-- Tab 1: Plan Trip -->
+    <div id="tabPlan" class="px-4 pb-3 overflow-y-auto space-y-3 flex-1">
+      <div class="relative" id="carDropdownWrapper">
+        <input type="hidden" id="carSelect" value="EV02" />
+        <button id="carDropdownBtn" type="button"
+          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white flex items-center justify-between">
+          <span id="carDropdownLabel" class="truncate">Loading cars...</span>
+          <span class="text-slate-400">▾</span>
+        </button>
+        <div id="carDropdownMenu" class="hidden absolute left-0 right-0 bottom-full mb-1 z-50 rounded-xl bg-slate-950 border border-cyan-500/40 shadow-2xl overflow-hidden">
+          <div class="p-2 border-b border-slate-800">
+            <input id="carSearchInput" type="text" placeholder="Search car..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <div id="carOptionsList" class="max-h-48 overflow-y-auto divide-y divide-slate-900"></div>
+        </div>
+        <p id="carSpecsBadge" class="text-[10px] text-slate-400 mt-1 mono"></p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2">
+        <div class="relative flex items-center gap-2">
+          <input id="sourceCity" type="text" placeholder="Start city / village"
+            class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+          <button id="pickStartMapBtn" type="button" class="text-[11px] px-2.5 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">On map</button>
+          <div id="sourceSuggestions" class="hidden absolute left-0 right-0 bottom-full mb-1 z-50 rounded-xl bg-slate-950 border border-slate-700 shadow-xl divide-y divide-slate-800"></div>
+        </div>
+
+        <div class="relative flex items-center gap-2">
+          <input id="destCity" type="text" placeholder="Destination city / village"
+            class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+          <button id="pickDestMapBtn" type="button" class="text-[11px] px-2.5 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">On map</button>
+          <div id="destSuggestions" class="hidden absolute left-0 right-0 bottom-full mb-1 z-50 rounded-xl bg-slate-950 border border-slate-700 shadow-xl divide-y divide-slate-800"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+            <span>Battery/Fuel</span><span id="pctVal" class="mono text-white">95%</span>
+          </div>
+          <input type="range" id="currentPct" min="10" max="100" value="95" class="w-full accent-cyan-400" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+            <span>Speed</span><span id="speedVal" class="mono text-white">85 km/h</span>
+          </div>
+          <input type="range" id="avgSpeed" min="50" max="120" step="5" value="85" class="w-full accent-cyan-400" />
+        </div>
+      </div>
+
+      <input id="reservePct" type="hidden" value="15" />
+      <select id="acOn" class="hidden"><option value="1" selected>ON</option><option value="0">OFF</option></select>
+      <select id="payloadKg" class="hidden"><option value="200" selected>200</option></select>
+
+      <button id="planBtn" type="button"
+        class="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs shadow-lg">
+        Calculate TruRange & Route
+      </button>
+      <p id="errorBox" class="hidden text-[11px] text-red-400 bg-red-950/50 border border-red-800 rounded-lg p-2"></p>
+    </div>
+
+    <!-- Tab 2: Results & Stops -->
+    <div id="tabStats" class="hidden px-4 pb-3 overflow-y-auto space-y-3 flex-1">
+      <div id="resultsPanel" class="space-y-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+            <p class="text-[10px] text-slate-400">Distance / ETA</p>
+            <p id="resDist" class="text-sm font-bold mono">-- km</p>
+            <p id="resTime" class="text-[10px] text-slate-400">--</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+            <p class="text-[10px] text-slate-400">Range Band</p>
+            <p id="resBand" class="text-sm font-bold mono text-cyan-300">-- km</p>
+            <p id="resExpected" class="text-[10px] text-slate-400">--</p>
+          </div>
+        </div>
+        <div id="impactBox" class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-[10px] flex flex-wrap gap-2 mono text-slate-300"></div>
+        <div id="pitstopsContainer" class="space-y-2"></div>
+        <div id="route-options-panel" class="hidden"><div id="route-options-bar" class="flex gap-2 overflow-x-auto"></div></div>
+        <span id="resStops" class="hidden"></span><span id="resStopTime" class="hidden"></span><span id="resTemp" class="hidden"></span>
+      </div>
+    </div>
+
+    <!-- Bottom App Navigation Bar -->
+    <nav class="grid grid-cols-3 border-t border-slate-800 bg-slate-950 px-2 py-1.5 shrink-0">
+      <button type="button" onclick="showMobileTab('plan')" id="navPlan" class="text-[11px] font-semibold text-cyan-300 py-1.5 rounded-lg bg-cyan-500/10">Plan</button>
+      <button type="button" onclick="showMobileTab('stats')" id="navStats" class="text-[11px] font-semibold text-slate-400 py-1.5 rounded-lg">Route & Stops</button>
+      <button type="button" id="toggleCockpitBtn" class="text-[11px] font-semibold text-emerald-300 py-1.5 rounded-lg">Drive Mode</button>
+    </nav>
+  </div>
+
+  <!-- Minimal Cockpit HUD stub so app.js never breaks -->
+  <div id="cockpitHud" class="hidden"></div>
+
+  <script>
+    function showMobileTab(tab) {
+      const plan = document.getElementById('tabPlan');
+      const stats = document.getElementById('tabStats');
+      const navPlan = document.getElementById('navPlan');
+      const navStats = document.getElementById('navStats');
+      if (tab === 'plan') {
+        plan.classList.remove('hidden'); stats.classList.add('hidden');
+        navPlan.className = 'text-[11px] font-semibold text-cyan-300 py-1.5 rounded-lg bg-cyan-500/10';
+        navStats.className = 'text-[11px] font-semibold text-slate-400 py-1.5 rounded-lg';
+      } else {
+        plan.classList.add('hidden'); stats.classList.remove('hidden');
+        navStats.className = 'text-[11px] font-semibold text-cyan-300 py-1.5 rounded-lg bg-cyan-500/10';
+        navPlan.className = 'text-[11px] font-semibold text-slate-400 py-1.5 rounded-lg';
+      }
+      setTimeout(() => { if (window.map) map.invalidateSize(); }, 100);
+    }
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>
