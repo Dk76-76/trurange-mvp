@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>TruRange — Smart Range &amp; Route Planner</title>
+  <title>TruRange</title>
   <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="manifest.json">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -13,62 +13,65 @@
 <body class="web gm-web">
   <div id="map"></div>
 
-  <!-- Left Thin Rail -->
-  <nav id="gmRail" aria-label="Quick navigation">
+  <!-- Minimal Left Rail -->
+  <nav id="gmRail" aria-label="Navigation">
     <button id="gmMenuBtn" class="rail-btn" type="button" aria-label="Open menu">☰</button>
-    <button id="gmAiBtn" class="rail-btn active" type="button" title="AI Trip">✨<span>AI Trip</span></button>
+    <button id="gmTripToggleBtn" class="rail-btn active" type="button" title="Trip">🧭<span>Trip</span></button>
     <button id="gmSavedBtn" class="rail-btn" type="button" title="Saved">🔖<span>Saved</span></button>
     <button id="gmRecentsBtn" class="rail-btn" type="button" title="Recents">🕒<span>Recents</span></button>
   </nav>
 
-  <!-- Slide-out Drawer on ☰ -->
+  <!-- Slide-out Drawer -->
   <aside id="gmDrawer" class="gm-drawer hidden" aria-label="Menu">
     <div class="gm-drawer-head">
       <strong>TruRange</strong>
       <button id="gmDrawerClose" class="ghost" type="button" aria-label="Close">✕</button>
     </div>
-    <label class="gm-toggle-row">
-      <span>Show planner sidebar</span>
-      <input id="gmSidebarToggle" type="checkbox" checked>
-    </label>
-    <button class="gm-item" type="button" data-gm-action="ai">✨ AI Trip Prompt</button>
+    <button class="gm-item" type="button" data-gm-action="trip">🧭 Plan / Open Trip</button>
     <button class="gm-item" type="button" data-gm-action="saved">🔖 Saved Trips</button>
     <button class="gm-item" type="button" data-gm-action="recents">🕒 Recent Routes</button>
     <hr>
-    <button class="gm-item" type="button" data-gm-action="share">🔗 Share Route Link</button>
-    <button class="gm-item" type="button" data-gm-action="print">🖨️ Print Summary</button>
-    <button class="gm-item" type="button" data-gm-action="lang">🌐 Language (EN / HI)</button>
-    <div id="gmDrawerToast" class="sub" style="margin-top:8px;"></div>
+    <button class="gm-item" type="button" data-gm-action="share">🔗 Share Link</button>
+    <button class="gm-item" type="button" data-gm-action="print">🖨️ Print</button>
+    <button class="gm-item" type="button" data-gm-action="lang">🌐 EN / HI</button>
+    <div id="gmDrawerToast" class="sub"></div>
   </aside>
 
-  <!-- Top AI Search Bar + Quick Chips -->
+  <!-- Top Search + Powertrain Switch + POI Chips -->
   <header id="gmTopBar">
     <div id="gmSearchBox" class="card">
-      <input id="gmAiPrompt" type="text" placeholder="AI quick trip: e.g. Navsari to Surat in Venue Diesel">
-      <button id="gmAiApplyBtn" class="btn-sm" type="button">Fill</button>
+      <input id="gmAiPrompt" type="text" placeholder="Search trip: e.g. Navsari to Surat">
+      <button id="gmAiApplyBtn" class="btn-sm" type="button">Search</button>
+    </div>
+    <div id="gmVehicleStrip" aria-label="Vehicle type">
+      <button type="button" class="vtype-btn active" data-vtype="EV">⚡ EV</button>
+      <button type="button" class="vtype-btn" data-vtype="Petrol">⛽ Petrol</button>
+      <button type="button" class="vtype-btn" data-vtype="Diesel">🛢️ Diesel</button>
+      <button type="button" class="vtype-btn" data-vtype="Hybrid">🔋 Hybrid</button>
     </div>
     <div id="gmChips">
       <button type="button" class="gm-chip active" data-poi-filter="all">All</button>
-      <button type="button" class="gm-chip ev" data-poi-filter="ev">⚡ EV Chargers</button>
-      <button type="button" class="gm-chip fuel" data-poi-filter="fuel">⛽ Fuel Pumps</button>
-      <button type="button" class="gm-chip alert" data-poi-filter="alerts">⚠ Alerts</button>
+      <button type="button" class="gm-chip ev" data-poi-filter="ev">EV Chargers</button>
+      <button type="button" class="gm-chip fuel" data-poi-filter="fuel">Fuel Pumps</button>
+      <button type="button" class="gm-chip alert" data-poi-filter="alerts">Alerts</button>
     </div>
   </header>
 
-  <!-- Top-Right Action Pills -->
+  <!-- Top-Right Controls -->
   <div id="topActions">
-    <button id="toggleCockpitBtn" class="pill" type="button">Cockpit Mode</button>
+    <button id="toggleCockpitBtn" class="pill" type="button">Cockpit</button>
     <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
   </div>
 
-  <!-- Planner Card -->
-  <aside id="webSidebar" class="card" aria-label="Trip planner">
+  <!-- Trip Planner & Results (Hidden until Search / Trip is opened) -->
+  <aside id="webSidebar" class="card hidden" aria-label="Trip planner">
     <div class="brand-row">
       <div class="brand-mark" aria-hidden="true">T</div>
       <div>
         <h1 class="brand-title">TruRange</h1>
         <p class="brand-sub">Drive Far. Drive Sure.</p>
       </div>
+      <button id="closeSidebarBtn" class="ghost" type="button" aria-label="Close trip panel">✕</button>
     </div>
 
     <div class="sec">
@@ -167,29 +170,23 @@
     </section>
   </aside>
 
-  <!-- Single Layers Thumbnail + Popover -->
-  <div id="gmLayersWrap">
-    <div id="gmLayersPopover" class="card hidden">
-      <button type="button" class="gm-layer-card active" data-map-layer="street">
-        <span class="gm-thumb prev-street"></span>
-        <span>Map</span>
-      </button>
-      <button type="button" class="gm-layer-card" data-map-layer="satellite">
-        <span class="gm-thumb prev-sat"></span>
-        <span>Satellite</span>
-      </button>
-      <button type="button" class="gm-layer-card" data-map-layer="terrain">
-        <span class="gm-thumb prev-ter"></span>
-        <span>Terrain</span>
-      </button>
-    </div>
-    <button id="gmLayersBtn" type="button" aria-label="Map layers">
+  <!-- Right-Side Map View Switcher (No Left Overlap) -->
+  <div id="gmRightLayers" class="card" aria-label="Map style">
+    <button type="button" class="gm-layer-card active" data-map-layer="street">
+      <span class="gm-thumb prev-street"></span>
+      <span>Map</span>
+    </button>
+    <button type="button" class="gm-layer-card" data-map-layer="satellite">
       <span class="gm-thumb prev-sat"></span>
-      <span>Layers</span>
+      <span>Satellite</span>
+    </button>
+    <button type="button" class="gm-layer-card" data-map-layer="terrain">
+      <span class="gm-thumb prev-ter"></span>
+      <span>Terrain</span>
     </button>
   </div>
 
-  <!-- Hidden Review Modal -->
+  <!-- Review Modal (Only on End Drive) -->
   <div id="reviewModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
     <div class="modal-card">
       <div class="modal-head">
@@ -234,17 +231,15 @@
       const $ = (id) => document.getElementById(id);
       const drawer = $('gmDrawer');
       const sidebar = $('webSidebar');
-      const pop = $('gmLayersPopover');
       const toast = $('gmDrawerToast');
+
+      const openSidebar = () => sidebar?.classList.remove('hidden');
+      const closeSidebar = () => sidebar?.classList.add('hidden');
 
       $('gmMenuBtn')?.addEventListener('click', () => drawer?.classList.toggle('hidden'));
       $('gmDrawerClose')?.addEventListener('click', () => drawer?.classList.add('hidden'));
-      $('gmSidebarToggle')?.addEventListener('change', (e) => {
-        sidebar?.classList.toggle('hidden', !e.target.checked);
-        document.body.classList.toggle('sidebar-closed', !e.target.checked);
-      });
-
-      $('gmLayersBtn')?.addEventListener('click', () => pop?.classList.toggle('hidden'));
+      $('gmTripToggleBtn')?.addEventListener('click', () => sidebar?.classList.toggle('hidden'));
+      $('closeSidebarBtn')?.addEventListener('click', closeSidebar);
 
       $('gmAiApplyBtn')?.addEventListener('click', () => {
         const txt = ($('gmAiPrompt')?.value || '').trim();
@@ -254,34 +249,38 @@
           if ($('sourceCity')) $('sourceCity').value = m[1].trim();
           if ($('destCity')) $('destCity').value = m[2].trim();
         }
-        sidebar?.classList.remove('hidden');
-        document.body.classList.remove('sidebar-closed');
-        if ($('gmSidebarToggle')) $('gmSidebarToggle').checked = true;
+        openSidebar();
         $('planBtn')?.click();
       });
 
       document.querySelectorAll('[data-gm-action]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const act = btn.getAttribute('data-gm-action');
-          if (act === 'share') {
+          drawer?.classList.add('hidden');
+          if (act === 'trip') openSidebar();
+          else if (act === 'share') {
             navigator.clipboard?.writeText(location.href).catch(() => {});
-            if (toast) toast.textContent = 'Route link copied.';
-          } else if (act === 'print') {
-            window.print();
-          } else if (act === 'ai') {
-            drawer?.classList.add('hidden');
-            $('gmAiPrompt')?.focus();
-          } else if (toast) {
-            toast.textContent = 'Coming soon — backend hook pending.';
-          }
+            if (toast) toast.textContent = 'Link copied.';
+          } else if (act === 'print') window.print();
+          else if (toast) toast.textContent = 'Coming soon.';
         });
       });
 
-      const openRev = $('openReviewBtn');
-      const closeRev = $('closeReviewBtn');
+      document.querySelectorAll('[data-vtype]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-vtype]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const vtype = btn.getAttribute('data-vtype');
+          const list = Array.from(document.querySelectorAll('#carOptionsList [data-car-id]'));
+          const match = list.find((el) => (el.textContent || '').toLowerCase().includes(vtype.toLowerCase()));
+          if (match) match.click();
+          openSidebar();
+        });
+      });
+
       const revModal = $('reviewModalBackdrop');
-      openRev?.addEventListener('click', () => revModal?.classList.remove('hidden'));
-      closeRev?.addEventListener('click', () => revModal?.classList.add('hidden'));
+      $('openReviewBtn')?.addEventListener('click', () => revModal?.classList.remove('hidden'));
+      $('closeReviewBtn')?.addEventListener('click', () => revModal?.classList.add('hidden'));
       revModal?.addEventListener('click', (e) => {
         if (e.target === revModal) revModal.classList.add('hidden');
       });

@@ -1,4 +1,3 @@
-/* TruRange — Clean Google Maps-inspired Shell (Web + Mobile) */
 :root {
   --canvas: #eef1f5;
   --surface: #ffffff;
@@ -21,7 +20,7 @@
   --bad-l: #fdecec;
   --sh1: 0 1px 2px rgba(11, 18, 32, 0.08), 0 1px 3px rgba(11, 18, 32, 0.06);
   --sh2: 0 4px 12px rgba(11, 18, 32, 0.1), 0 14px 34px rgba(11, 18, 32, 0.14);
-  --fab-b: 24px;
+  --fab-b: 20px;
   --vvh: 100dvh;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   --sat: env(safe-area-inset-top, 0px);
@@ -91,7 +90,7 @@ label {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 14px 0 6px;
+  margin: 12px 0 5px;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
@@ -207,11 +206,13 @@ input[type="checkbox"] {
 }
 
 .ghost {
-  min-width: 42px;
-  min-height: 42px;
+  min-width: 40px;
+  min-height: 40px;
   border: 1px solid var(--line2);
-  border-radius: 12px;
+  border-radius: 11px;
   background: var(--soft);
+  display: grid;
+  place-items: center;
 }
 
 .ghost:hover {
@@ -269,10 +270,10 @@ input[type="checkbox"] {
 
 .btn {
   width: 100%;
-  min-height: 48px;
-  margin-top: 14px;
+  min-height: 46px;
+  margin-top: 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 13px;
   background: var(--navy);
   color: #ffffff;
   font-size: 14px;
@@ -317,25 +318,26 @@ input[type="checkbox"] {
 .brand-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px 16px 12px;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 .brand-mark {
   flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   background: var(--navy);
   display: grid;
   place-items: center;
   color: #00e0a0;
-  font: 800 17px var(--mono);
+  font: 800 16px var(--mono);
 }
 
 .brand-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -343,6 +345,10 @@ input[type="checkbox"] {
   margin: 1px 0 0;
   font-size: 12px;
   color: var(--muted);
+}
+
+#closeSidebarBtn {
+  margin-left: auto;
 }
 
 .sub {
@@ -361,8 +367,8 @@ input[type="checkbox"] {
 }
 
 .pill {
-  min-height: 42px;
-  padding: 0 16px;
+  min-height: 40px;
+  padding: 0 15px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #ffffff;
@@ -401,7 +407,6 @@ input[type="checkbox"] {
   color: var(--brand);
   font-size: 20px;
   box-shadow: var(--sh2);
-  transition: bottom 0.2s;
 }
 
 .leaflet-control-zoom {
@@ -449,7 +454,7 @@ input[type="checkbox"] {
 
 .route-opt-btn {
   flex: none;
-  min-width: 180px;
+  min-width: 170px;
   text-align: left;
   padding: 10px 12px;
   border: 1.5px solid var(--line);
@@ -575,7 +580,7 @@ input[type="checkbox"] {
   background: #ffffff;
 }
 
-/* ---- Pitstop Drawer ---- */
+/* ---- Pitstop Drawer & Review Modal ---- */
 #pitstopDrawer {
   position: fixed;
   z-index: 950;
@@ -639,7 +644,6 @@ input[type="checkbox"] {
   color: var(--brand-d);
 }
 
-/* ---- Review Modal ---- */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -744,7 +748,7 @@ body.cockpit.pt-fuel #toggleCockpitBtn {
   border-color: #f59e0b;
 }
 
-/* ---- WEB (Google Maps Shell) ---- */
+/* ---- WEB Google Maps Shell ---- */
 body.gm-web #gmRail {
   position: fixed;
   top: 0;
@@ -808,13 +812,6 @@ body.gm-web .gm-drawer-head {
   align-items: center;
 }
 
-body.gm-web .gm-toggle-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 8px 0;
-}
-
 body.gm-web .gm-item {
   width: 100%;
   text-align: left;
@@ -829,40 +826,15 @@ body.gm-web .gm-item:hover {
   background: var(--soft);
 }
 
-body.gm-web #webSidebar {
-  position: fixed;
-  top: 14px;
-  left: 80px;
-  bottom: 98px;
-  width: 360px;
-  max-width: calc(100vw - 96px);
-  z-index: 880;
-  overflow-y: auto;
-  border-radius: 20px;
-  background: #ffffff;
-}
-
-body.gm-web.sidebar-closed #webSidebar {
-  display: none !important;
-}
-
-body.gm-web .sec {
-  padding: 0 16px 16px;
-}
-
 body.gm-web #gmTopBar {
   position: fixed;
   top: 14px;
-  left: 454px;
-  right: 225px;
+  left: 84px;
+  right: 220px;
   z-index: 890;
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-body.gm-web.sidebar-closed #gmTopBar {
-  left: 84px;
 }
 
 body.gm-web #gmSearchBox {
@@ -870,7 +842,7 @@ body.gm-web #gmSearchBox {
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 480px;
+  max-width: 460px;
   padding: 5px 6px 5px 14px;
   border-radius: 999px;
   background: #ffffff;
@@ -899,6 +871,7 @@ body.gm-web .btn-sm {
   white-space: nowrap;
 }
 
+body.gm-web #gmVehicleStrip,
 body.gm-web #gmChips {
   display: flex;
   gap: 8px;
@@ -907,80 +880,73 @@ body.gm-web #gmChips {
   scrollbar-width: none;
 }
 
+body.gm-web .vtype-btn,
 body.gm-web .gm-chip {
   flex: 0 0 auto;
   border: 1px solid var(--line);
   background: #ffffff;
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 6px 13px;
   font-size: 12px;
   font-weight: 600;
   box-shadow: var(--sh1);
   white-space: nowrap;
 }
 
+body.gm-web .vtype-btn.active,
 body.gm-web .gm-chip.active {
   background: var(--brand);
   border-color: var(--brand);
   color: #ffffff;
 }
 
-body.gm-web .gm-chip.ev.active {
-  background: var(--ev);
-  border-color: var(--ev);
-}
+body.gm-web .gm-chip.ev.active { background: var(--ev); border-color: var(--ev); }
+body.gm-web .gm-chip.fuel.active { background: var(--fuel); border-color: var(--fuel); }
+body.gm-web .gm-chip.alert.active { background: var(--bad); border-color: var(--bad); }
 
-body.gm-web .gm-chip.fuel.active {
-  background: var(--fuel);
-  border-color: var(--fuel);
-}
-
-body.gm-web .gm-chip.alert.active {
-  background: var(--bad);
-  border-color: var(--bad);
-}
-
-body.gm-web #gmLayersWrap {
+body.gm-web #webSidebar {
   position: fixed;
-  left: 80px;
-  bottom: 16px;
-  z-index: 910;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-body.gm-web #gmLayersPopover {
-  display: flex;
-  gap: 8px;
-  padding: 8px;
-  border-radius: 16px;
+  top: 132px;
+  left: 84px;
+  bottom: 20px;
+  width: 372px;
+  max-width: calc(100vw - 104px);
+  z-index: 880;
+  overflow-y: auto;
+  border-radius: 20px;
   background: #ffffff;
 }
 
-body.gm-web #gmLayersBtn,
+body.gm-web .sec {
+  padding: 0 16px 16px;
+}
+
+/* Right-Side Map View Switcher (No left overlap) */
+body.gm-web #gmRightLayers {
+  position: fixed;
+  right: 16px;
+  bottom: 78px;
+  z-index: 905;
+  padding: 6px;
+  border-radius: 16px;
+  display: flex;
+  gap: 6px;
+  background: #ffffff;
+}
+
 body.gm-web .gm-layer-card {
   position: relative;
-  width: 70px;
-  height: 70px;
-  border: 2px solid #ffffff;
-  border-radius: 14px;
+  width: 62px;
+  height: 58px;
+  border: 2px solid transparent;
+  border-radius: 12px;
   overflow: hidden;
   padding: 0;
-  box-shadow: var(--sh2);
   background: #0f172a;
 }
 
-body.gm-web #gmLayersBtn span:last-child,
-body.gm-web .gm-layer-card span:last-child {
-  position: relative;
-  z-index: 2;
-  display: block;
-  margin-top: 42px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+body.gm-web .gm-layer-card.active {
+  border-color: var(--brand);
 }
 
 body.gm-web .gm-thumb {
@@ -988,20 +954,19 @@ body.gm-web .gm-thumb {
   inset: 0;
 }
 
-body.gm-web .prev-street {
-  background: linear-gradient(135deg, #e2e8f0, #93c5fd);
-}
+body.gm-web .prev-street { background: linear-gradient(135deg, #e2e8f0, #93c5fd); }
+body.gm-web .prev-sat { background: linear-gradient(135deg, #14532d, #0f172a); }
+body.gm-web .prev-ter { background: linear-gradient(135deg, #86efac, #fde68a); }
 
-body.gm-web .prev-sat {
-  background: linear-gradient(135deg, #14532d, #0f172a);
-}
-
-body.gm-web .prev-ter {
-  background: linear-gradient(135deg, #86efac, #fde68a);
-}
-
-body.gm-web .gm-layer-card.active {
-  border-color: var(--brand);
+body.gm-web .gm-layer-card span:last-child {
+  position: relative;
+  z-index: 2;
+  display: block;
+  margin-top: 34px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
 body.gm-web .layer-dock-row {
@@ -1012,14 +977,14 @@ body.gm-web .leaflet-top.leaflet-left {
   top: auto;
   left: auto;
   right: 16px;
-  bottom: 84px;
+  bottom: 152px;
 }
 
 body.gm-web #pitstopDrawer {
   top: 72px;
   right: 16px;
   width: 360px;
-  max-height: calc(100dvh - 180px);
+  max-height: calc(100dvh - 250px);
 }
 
 /* ---- MOBILE ---- */
@@ -1160,7 +1125,7 @@ body.mob #carOptionsList {
   max-height: none;
 }
 
-/* ---- Tailwind class shim for app.js ---- */
+/* ---- Tailwind shim for app.js ---- */
 .flex { display: flex; }
 .flex-col { flex-direction: column; }
 .flex-wrap { flex-wrap: wrap; }
