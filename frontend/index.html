@@ -13,7 +13,7 @@
 <body class="web gm-web">
   <div id="map"></div>
 
-  <!-- Photo 3: Left Thin Rail (Google Maps style) -->
+  <!-- Left Thin Rail -->
   <nav id="gmRail" aria-label="Quick navigation">
     <button id="gmMenuBtn" class="rail-btn" type="button" aria-label="Open menu">☰</button>
     <button id="gmAiBtn" class="rail-btn active" type="button" title="AI Trip">✨<span>AI Trip</span></button>
@@ -21,7 +21,7 @@
     <button id="gmRecentsBtn" class="rail-btn" type="button" title="Recents">🕒<span>Recents</span></button>
   </nav>
 
-  <!-- Photo 4: Slide-out Drawer on ☰ -->
+  <!-- Slide-out Drawer on ☰ -->
   <aside id="gmDrawer" class="gm-drawer hidden" aria-label="Menu">
     <div class="gm-drawer-head">
       <strong>TruRange</strong>
@@ -38,9 +38,10 @@
     <button class="gm-item" type="button" data-gm-action="share">🔗 Share Route Link</button>
     <button class="gm-item" type="button" data-gm-action="print">🖨️ Print Summary</button>
     <button class="gm-item" type="button" data-gm-action="lang">🌐 Language (EN / HI)</button>
+    <div id="gmDrawerToast" class="sub" style="margin-top:8px;"></div>
   </aside>
 
-  <!-- Photo 1 & 2: Top Search / Route Bar + Quick Chips -->
+  <!-- Top AI Search Bar + Quick Chips -->
   <header id="gmTopBar">
     <div id="gmSearchBox" class="card">
       <input id="gmAiPrompt" type="text" placeholder="AI quick trip: e.g. Navsari to Surat in Venue Diesel">
@@ -60,7 +61,7 @@
     <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
   </div>
 
-  <!-- Planner Card (Collapsible from ☰) -->
+  <!-- Planner Card -->
   <aside id="webSidebar" class="card" aria-label="Trip planner">
     <div class="brand-row">
       <div class="brand-mark" aria-hidden="true">T</div>
@@ -166,7 +167,7 @@
     </section>
   </aside>
 
-  <!-- Photo 1 & 2: Single Layers Thumbnail + Popover (Bottom-Left beside Rail) -->
+  <!-- Single Layers Thumbnail + Popover -->
   <div id="gmLayersWrap">
     <div id="gmLayersPopover" class="card hidden">
       <button type="button" class="gm-layer-card active" data-map-layer="street">
@@ -234,6 +235,7 @@
       const drawer = $('gmDrawer');
       const sidebar = $('webSidebar');
       const pop = $('gmLayersPopover');
+      const toast = $('gmDrawerToast');
 
       $('gmMenuBtn')?.addEventListener('click', () => drawer?.classList.toggle('hidden'));
       $('gmDrawerClose')?.addEventListener('click', () => drawer?.classList.add('hidden'));
@@ -261,13 +263,16 @@
       document.querySelectorAll('[data-gm-action]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const act = btn.getAttribute('data-gm-action');
-          drawer?.classList.add('hidden');
           if (act === 'share') {
             navigator.clipboard?.writeText(location.href).catch(() => {});
+            if (toast) toast.textContent = 'Route link copied.';
           } else if (act === 'print') {
             window.print();
           } else if (act === 'ai') {
+            drawer?.classList.add('hidden');
             $('gmAiPrompt')?.focus();
+          } else if (toast) {
+            toast.textContent = 'Coming soon — backend hook pending.';
           }
         });
       });

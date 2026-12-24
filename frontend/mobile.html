@@ -81,7 +81,7 @@
     </div>
 
     <div id="secRoute" class="sec">
-      <div id="route-options-panel" class="hidden">
+      <div id="route-options-panel" style="display:none">
         <span id="route-options-count">0 routes</span>
         <div id="route-options-bar"></div>
       </div>
@@ -104,34 +104,7 @@
         <div id="impactBox"></div>
         <div id="pitstopsContainer"></div>
 
-        <div class="fb">
-          <div>
-            <label for="fbOdoStart" style="margin-top:0">Odometer Start (km)</label>
-            <input id="fbOdoStart" type="number" inputmode="decimal" placeholder="e.g. 5000">
-          </div>
-          <div>
-            <label for="fbOdoEnd" style="margin-top:0">Odometer End (km)</label>
-            <input id="fbOdoEnd" type="number" inputmode="decimal" placeholder="e.g. 5036">
-          </div>
-          <div>
-            <label for="fbActualKm" style="margin-top:0">Actual km driven</label>
-            <input id="fbActualKm" type="number" inputmode="decimal" placeholder="Auto or manual">
-          </div>
-          <div>
-            <label for="fbEndPct" id="fbEndLabel" style="margin-top:0">Ended with %</label>
-            <input id="fbEndPct" type="number" inputmode="decimal" placeholder="e.g. 68">
-          </div>
-          <div>
-            <label for="fbFuelCost" style="margin-top:0">Fuel / Energy (₹)</label>
-            <input id="fbFuelCost" type="number" inputmode="decimal" placeholder="e.g. 240">
-          </div>
-          <div>
-            <label for="fbTollCost" style="margin-top:0">Toll Paid (₹)</label>
-            <input id="fbTollCost" type="number" inputmode="decimal" placeholder="e.g. 39">
-          </div>
-          <button id="fbSubmitBtn" class="btn" type="button">Send feedback</button>
-          <div id="fbStatus"></div>
-        </div>
+        <button id="openReviewBtn" class="btn btn-outline" type="button">End Drive &amp; Log Review</button>
       </div>
     </div>
 
@@ -153,6 +126,29 @@
       <p id="driveHint" class="sub" style="padding:8px 0">Turn on Cockpit Mode to see live drive stats here.</p>
     </div>
   </section>
+
+  <!-- Hidden Review Modal (Opens only on End Drive & Log Review) -->
+  <div id="reviewModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="reviewTitle">Trip Complete — Log Real Data</h2>
+          <p class="modal-sub">Saved separately for your vehicle type</p>
+        </div>
+        <button id="closeReviewBtn" class="ghost" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="fb-grid">
+        <div><label for="fbOdoStart">Odometer Start (km)</label><input id="fbOdoStart" type="number" inputmode="decimal" placeholder="e.g. 5000"></div>
+        <div><label for="fbOdoEnd">Odometer End (km)</label><input id="fbOdoEnd" type="number" inputmode="decimal" placeholder="e.g. 5036"></div>
+        <div><label for="fbActualKm">Actual km (optional)</label><input id="fbActualKm" type="number" inputmode="decimal" placeholder="Auto"></div>
+        <div><label for="fbEndPct" id="fbEndLabel">Ended with %</label><input id="fbEndPct" type="number" inputmode="decimal" placeholder="e.g. 68"></div>
+        <div><label for="fbFuelCost">Fuel / Energy (₹)</label><input id="fbFuelCost" type="number" inputmode="decimal" placeholder="e.g. 240"></div>
+        <div><label for="fbTollCost">Toll Paid (₹)</label><input id="fbTollCost" type="number" inputmode="decimal" placeholder="e.g. 39"></div>
+      </div>
+      <button id="fbSubmitBtn" class="btn" type="button">Send feedback</button>
+      <div id="fbStatus"></div>
+    </div>
+  </div>
 
   <aside id="pitstopDrawer" class="card hidden" aria-label="Pitstop details">
     <button id="closePitstopDrawerBtn" class="ghost" type="button" aria-label="Close">✕</button>
@@ -181,14 +177,12 @@
       const fix = () => setTimeout(() => window.map && window.map.invalidateSize && window.map.invalidateSize(), 300);
       const land = () => matchMedia('(orientation:landscape) and (max-height:520px)').matches;
 
-      // Recenter button rides above the sheet and the pitstop drawer
       function fab() {
         let top = land() ? innerHeight : sheet.getBoundingClientRect().top;
         if (!dr.classList.contains('hidden')) top = Math.min(top, dr.getBoundingClientRect().top);
         R.style.setProperty('--fab-b', (land() ? 16 : Math.max(16, innerHeight - top + 12)) + 'px');
       }
 
-      // Wake lock (Drive Mode)
       let wl = null;
       async function wake(on) {
         try {
@@ -201,7 +195,6 @@
         } catch (e) {}
       }
 
-      // 3-snap sheet: 0 Plan, 1 Route & Stops, 2 Drive Mode
       function snap(i) {
         sheet.dataset.snap = i;
         sheet.style.transform = '';
@@ -236,7 +229,6 @@
         snap(vis.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(vis[b] - v) ? i : b), 0));
       };
 
-      // Auto-switch tabs when app.js reveals results / HUD
       const rp = $('resultsPanel');
       new MutationObserver(() => {
         if (!rp.classList.contains('hidden') && sheet.dataset.snap === '0') snap(1);
@@ -255,12 +247,18 @@
         if (!document.hidden && sheet.dataset.snap === '2') wake(true);
       });
 
-      // Vehicle search sized to the visual viewport (keyboard-safe)
       function vv() {
         R.style.setProperty('--vvh', (window.visualViewport ? visualViewport.height : innerHeight) + 'px');
       }
       if (window.visualViewport) visualViewport.addEventListener('resize', vv);
       vv();
+
+      const revModal = $('reviewModalBackdrop');
+      $('openReviewBtn')?.addEventListener('click', () => revModal?.classList.remove('hidden'));
+      $('closeReviewBtn')?.addEventListener('click', () => revModal?.classList.add('hidden'));
+      revModal?.addEventListener('click', e => {
+        if (e.target === revModal) revModal.classList.add('hidden');
+      });
 
       $('carMenuClose').onclick = () => $('carDropdownBtn').click();
       $('carDropdownBtn').addEventListener('click', () => {
@@ -269,7 +267,6 @@
         }, 60);
       });
 
-      // Raw coordinates -> "Destination Pin"
       const C = /-?\d+\.\d{3,},\s*-?\d+\.\d{3,}/;
       const CG = new RegExp(C, 'g');
       function scrub(n) {
