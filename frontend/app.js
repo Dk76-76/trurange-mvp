@@ -379,6 +379,13 @@ function selectCarById(carId, closeMenu = true) {
     hiddenInput.setAttribute("value", resolvedId);
   }
   if (labelEl) labelEl.textContent = `${car.brand} ${car.model} — ${car.variant}`;
+
+  const fbEndLabel = document.getElementById("fbEndLabel");
+  if (fbEndLabel) {
+    fbEndLabel.textContent =
+      car.powertrain_type === "EV" ? "Ended with % (SOC)" : "Litres Filled / DTE Left";
+  }
+
   updateCarBadge();
   if (closeMenu) setCarMenuOpen(false);
 }
@@ -646,7 +653,6 @@ function getBestStation(stop) {
   return ranked[0];
 }
 
-// Plan Trip & Render Multi-Stops
 async function calculateTrip() {
   const btn = document.getElementById("planBtn");
   const errorBox = document.getElementById("errorBox");
@@ -679,6 +685,42 @@ async function calculateTrip() {
     return;
   }
 
+  btn.disabled = true;
+  btn.innerText = "Calculating...";
+
+  try {
+    const res = await fetch(`${API_BASE}/plan-trip`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(formatApiError(data.detail ?? data, `Request failed (${res.status})`));
+    }
+
+    renderResults(data);
+    const activeCar = allCars.find((c) => c.car_id === payload.car_id);
+    lastTripContext = {
+      car_id: payload.car_id,
+      powertrain_type: activeCar?.powertrain_type || data.powertrain_type || "EV",
+      source_city: payload.source_city,
+      destination_city: payload.destination_city,
+      gps_distance_km: Number(data.route?.distance_km || 0),
+      predicted_km: data.range_analysis.expected_km,
+      start_pct: payload.current_pct,
+      avg_speed_kmh: payload.avg_speed_kmh,
+      ac_on: Boolean(payload.ac_on),
+    };
+    saveLastTrip(data, lastTripContext);
+  } catch (err) {
+    errorBox.innerText = formatApiError(err);
+    errorBox.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "Calculate TruRange & Route";
+  }
+}
   btn.disabled = true;
   btn.innerText = "Calculating...";
 
@@ -1288,12 +1330,20 @@ restoreLastTripIfAvailable();
 window.addEventListener("load", startLiveLocation);
 window.addEventListener("beforeunload", stopLiveLocation);
 
-// --- Real-World Feedback Submission ---
 document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
   const statusEl = document.getElementById("fbStatus");
   const btn = document.getElementById("fbSubmitBtn");
-  const actualKm = parseFloat(document.getElementById("fbActualKm").value);
-  const endPct = parseFloat(document.getElementById("fbEndPct").value);
+
+  const odoStart = parseFloat(document.getElementById("fbOdoStart")?.value);
+  const odoEnd = parseFloat(document.getElementById("fbOdoEnd")?.value);
+  const manualKm = parseFloat(document.getElementById("fbActualKm")?.value);
+  const endPct = parseFloat(document.getElementById("fbEndPct")?.value);
+  const fuelCost = parseFloat(document.getElementById("fbFuelCost")?.value || 0);
+  const tollCost = parseFloat(document.getElementById("fbTollCost")?.value || 0);
+
+  const hasOdo = !isNaN(odoStart) && !isNaN(odoEnd) && odoEnd > odoStart;
+  const odometerDeltaKm = hasOdo ? Number((odoEnd - odoStart).toFixed(2)) : null;
+  const actualKm = !isNaN(manualKm) && manualKm > 0 ? manualKm : odometerDeltaKm;
 
   statusEl.classList.remove("hidden", "text-green-400", "text-red-400", "text-amber-400");
 
@@ -1302,11 +1352,22 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
     statusEl.classList.add("text-red-400");
     return;
   }
-  if (isNaN(actualKm) || actualKm <= 0 || isNaN(endPct) || endPct < 0 || endPct >= lastTripContext.start_pct) {
-    statusEl.innerText = "Enter valid actual km and an End % lower than Start %.";
+  if (!actualKm || actualKm <= 0) {
+    statusEl.innerText = "Enter Odometer Start/End OR Actual km driven.";
     statusEl.classList.add("text-red-400");
     return;
   }
+  if (isNaN(endPct) || endPct < 0) {
+    statusEl.innerText = "Enter a valid End % or Litres/DTE value.";
+    statusEl.classList.add("text-red-400");
+    return;
+  }
+
+  const gpsKm = Number(lastTripContext.gps_distance_km || 0);
+  const driftPct =
+    gpsKm > 0 && odometerDeltaKm !== null
+      ? Number((((gpsKm - odometerDeltaKm) / odometerDeltaKm) * 100).toFixed(2))
+      : null;
 
   btn.disabled = true;
   btn.innerText = "Saving...";
@@ -1320,6 +1381,13 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
         ac_on: Boolean(lastTripContext.ac_on),
         actual_distance_km: actualKm,
         end_pct: endPct,
+        odometer_start_km: hasOdo ? odoStart : null,
+        odometer_end_km: hasOdo ? odoEnd : null,
+        odometer_delta_km: odometerDeltaKm,
+        drift_pct: driftPct,
+        fuel_cost_inr: isNaN(fuelCost) ? 0 : fuelCost,
+        toll_cost_inr: isNaN(tollCost) ? 0 : tollCost,
+        verified: false,
         notes: "",
       }),
     });
@@ -1328,21 +1396,24 @@ document.getElementById("fbSubmitBtn")?.addEventListener("click", async () => {
       throw new Error(formatApiError(out.detail ?? out, "Failed to save feedback."));
     }
 
+    const driftMsg = driftPct !== null ? ` · GPS Drift: ${driftPct}%` : "";
     if (out.supabase_saved) {
-      statusEl.innerText = `Saved to cloud! Est. full range: ${out.estimated_full_actual_km} km`;
+      statusEl.innerText = `Saved! Actual: ${actualKm} km${driftMsg} · Fuel: ₹${fuelCost} · Toll: ₹${tollCost}`;
       statusEl.classList.add("text-green-400");
     } else {
-      statusEl.innerText = `Saved locally (cloud sync pending). Est. full range: ${out.estimated_full_actual_km} km`;
+      statusEl.innerText = `Saved locally! Actual: ${actualKm} km${driftMsg} · Fuel: ₹${fuelCost} · Toll: ₹${tollCost}`;
       statusEl.classList.add("text-amber-400");
     }
-    document.getElementById("fbActualKm").value = "";
-    document.getElementById("fbEndPct").value = "";
+    ["fbOdoStart", "fbOdoEnd", "fbActualKm", "fbEndPct", "fbFuelCost", "fbTollCost"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
   } catch (err) {
     statusEl.innerText = formatApiError(err);
     statusEl.classList.add("text-red-400");
   } finally {
     btn.disabled = false;
-    btn.innerText = "Submit";
+    btn.innerText = "Send feedback";
   }
 });
 
