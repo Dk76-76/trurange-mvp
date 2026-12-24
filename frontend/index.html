@@ -10,8 +10,49 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="web">
+<body class="web gm-web">
   <div id="map"></div>
+
+  <!-- Photo 3: Left Thin Rail (Google Maps style) -->
+  <nav id="gmRail" aria-label="Quick navigation">
+    <button id="gmMenuBtn" class="rail-btn" type="button" aria-label="Open menu">☰</button>
+    <button id="gmAiBtn" class="rail-btn active" type="button" title="AI Trip">✨<span>AI Trip</span></button>
+    <button id="gmSavedBtn" class="rail-btn" type="button" title="Saved">🔖<span>Saved</span></button>
+    <button id="gmRecentsBtn" class="rail-btn" type="button" title="Recents">🕒<span>Recents</span></button>
+  </nav>
+
+  <!-- Photo 4: Slide-out Drawer on ☰ -->
+  <aside id="gmDrawer" class="gm-drawer hidden" aria-label="Menu">
+    <div class="gm-drawer-head">
+      <strong>TruRange</strong>
+      <button id="gmDrawerClose" class="ghost" type="button" aria-label="Close">✕</button>
+    </div>
+    <label class="gm-toggle-row">
+      <span>Show planner sidebar</span>
+      <input id="gmSidebarToggle" type="checkbox" checked>
+    </label>
+    <button class="gm-item" type="button" data-gm-action="ai">✨ AI Trip Prompt</button>
+    <button class="gm-item" type="button" data-gm-action="saved">🔖 Saved Trips</button>
+    <button class="gm-item" type="button" data-gm-action="recents">🕒 Recent Routes</button>
+    <hr>
+    <button class="gm-item" type="button" data-gm-action="share">🔗 Share Route Link</button>
+    <button class="gm-item" type="button" data-gm-action="print">🖨️ Print Summary</button>
+    <button class="gm-item" type="button" data-gm-action="lang">🌐 Language (EN / HI)</button>
+  </aside>
+
+  <!-- Photo 1 & 2: Top Search / Route Bar + Quick Chips -->
+  <header id="gmTopBar">
+    <div id="gmSearchBox" class="card">
+      <input id="gmAiPrompt" type="text" placeholder="AI quick trip: e.g. Navsari to Surat in Venue Diesel">
+      <button id="gmAiApplyBtn" class="btn-sm" type="button">Fill</button>
+    </div>
+    <div id="gmChips">
+      <button type="button" class="gm-chip active" data-poi-filter="all">All</button>
+      <button type="button" class="gm-chip ev" data-poi-filter="ev">⚡ EV Chargers</button>
+      <button type="button" class="gm-chip fuel" data-poi-filter="fuel">⛽ Fuel Pumps</button>
+      <button type="button" class="gm-chip alert" data-poi-filter="alerts">⚠ Alerts</button>
+    </div>
+  </header>
 
   <!-- Top-Right Action Pills -->
   <div id="topActions">
@@ -19,7 +60,7 @@
     <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
   </div>
 
-  <!-- Clean Floating Left Sidebar (Map stays 100% open) -->
+  <!-- Planner Card (Collapsible from ☰) -->
   <aside id="webSidebar" class="card" aria-label="Trip planner">
     <div class="brand-row">
       <div class="brand-mark" aria-hidden="true">T</div>
@@ -89,7 +130,6 @@
       <div id="route-options-bar"></div>
     </div>
 
-    <!-- Clean Results inside Left Sidebar (Never overflows onto map) -->
     <div id="resultsPanel" class="hidden">
       <div class="kpis">
         <div class="kpi"><span class="lbl">Distance</span><b id="resDist">--</b></div>
@@ -107,8 +147,6 @@
 
       <div id="impactBox"></div>
       <div id="pitstopsContainer"></div>
-
-      <!-- Review form opens ONLY when trip ends -->
       <button id="openReviewBtn" class="btn btn-outline" type="button">End Drive &amp; Log Review</button>
     </div>
 
@@ -128,43 +166,47 @@
     </section>
   </aside>
 
-  <!-- Hidden Review Modal (Appears only when clicking "End Drive & Log Review") -->
+  <!-- Photo 1 & 2: Single Layers Thumbnail + Popover (Bottom-Left beside Rail) -->
+  <div id="gmLayersWrap">
+    <div id="gmLayersPopover" class="card hidden">
+      <button type="button" class="gm-layer-card active" data-map-layer="street">
+        <span class="gm-thumb prev-street"></span>
+        <span>Map</span>
+      </button>
+      <button type="button" class="gm-layer-card" data-map-layer="satellite">
+        <span class="gm-thumb prev-sat"></span>
+        <span>Satellite</span>
+      </button>
+      <button type="button" class="gm-layer-card" data-map-layer="terrain">
+        <span class="gm-thumb prev-ter"></span>
+        <span>Terrain</span>
+      </button>
+    </div>
+    <button id="gmLayersBtn" type="button" aria-label="Map layers">
+      <span class="gm-thumb prev-sat"></span>
+      <span>Layers</span>
+    </button>
+  </div>
+
+  <!-- Hidden Review Modal -->
   <div id="reviewModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
     <div class="modal-card">
       <div class="modal-head">
         <div>
           <h2 id="reviewTitle">Trip Complete — Log Real Data</h2>
-          <p class="modal-sub">Saved separately for your vehicle type to improve predictions</p>
+          <p class="modal-sub">Saved separately for your vehicle type</p>
         </div>
         <button id="closeReviewBtn" class="ghost" type="button" aria-label="Close">✕</button>
       </div>
       <div class="fb-grid">
-        <div>
-          <label for="fbOdoStart">Odometer Start (km)</label>
-          <input id="fbOdoStart" type="number" placeholder="e.g. 5000">
-        </div>
-        <div>
-          <label for="fbOdoEnd">Odometer End (km)</label>
-          <input id="fbOdoEnd" type="number" placeholder="e.g. 5036">
-        </div>
-        <div>
-          <label for="fbActualKm">Actual km (optional)</label>
-          <input id="fbActualKm" type="number" placeholder="Auto from odometer">
-        </div>
-        <div>
-          <label for="fbEndPct" id="fbEndLabel">Ended with % (SOC)</label>
-          <input id="fbEndPct" type="number" placeholder="e.g. 68">
-        </div>
-        <div>
-          <label for="fbFuelCost">Fuel / Energy (₹)</label>
-          <input id="fbFuelCost" type="number" placeholder="e.g. 240">
-        </div>
-        <div>
-          <label for="fbTollCost">Toll Paid (₹)</label>
-          <input id="fbTollCost" type="number" placeholder="e.g. 39">
-        </div>
+        <div><label for="fbOdoStart">Odometer Start (km)</label><input id="fbOdoStart" type="number" placeholder="e.g. 5000"></div>
+        <div><label for="fbOdoEnd">Odometer End (km)</label><input id="fbOdoEnd" type="number" placeholder="e.g. 5036"></div>
+        <div><label for="fbActualKm">Actual km (optional)</label><input id="fbActualKm" type="number" placeholder="Auto"></div>
+        <div><label for="fbEndPct" id="fbEndLabel">Ended with % (SOC)</label><input id="fbEndPct" type="number" placeholder="e.g. 68"></div>
+        <div><label for="fbFuelCost">Fuel / Energy (₹)</label><input id="fbFuelCost" type="number" placeholder="e.g. 240"></div>
+        <div><label for="fbTollCost">Toll Paid (₹)</label><input id="fbTollCost" type="number" placeholder="e.g. 39"></div>
       </div>
-      <button id="fbSubmitBtn" class="btn" type="button" style="width:100%;margin-top:12px;">Save Trip Review</button>
+      <button id="fbSubmitBtn" class="btn" type="button">Save Trip Review</button>
       <div id="fbStatus"></div>
     </div>
   </div>
@@ -187,17 +229,59 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     window.TRURANGE_API = 'https://dk76-76--trurange-api-fastapi-app.us-east.modal.run';
-    const openRev = document.getElementById('openReviewBtn');
-    const closeRev = document.getElementById('closeReviewBtn');
-    const revModal = document.getElementById('reviewModalBackdrop');
-    if (openRev && revModal) openRev.addEventListener('click', () => revModal.classList.remove('hidden'));
-    if (closeRev && revModal) closeRev.addEventListener('click', () => revModal.classList.add('hidden'));
-    if (revModal) revModal.addEventListener('click', (e) => {
-      if (e.target === revModal) revModal.classList.add('hidden');
-    });
-    document.getElementById('carMenuClose')?.addEventListener('click', () => {
-      document.getElementById('carDropdownBtn')?.click();
-    });
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const drawer = $('gmDrawer');
+      const sidebar = $('webSidebar');
+      const pop = $('gmLayersPopover');
+
+      $('gmMenuBtn')?.addEventListener('click', () => drawer?.classList.toggle('hidden'));
+      $('gmDrawerClose')?.addEventListener('click', () => drawer?.classList.add('hidden'));
+      $('gmSidebarToggle')?.addEventListener('change', (e) => {
+        sidebar?.classList.toggle('hidden', !e.target.checked);
+        document.body.classList.toggle('sidebar-closed', !e.target.checked);
+      });
+
+      $('gmLayersBtn')?.addEventListener('click', () => pop?.classList.toggle('hidden'));
+
+      $('gmAiApplyBtn')?.addEventListener('click', () => {
+        const txt = ($('gmAiPrompt')?.value || '').trim();
+        if (!txt) return;
+        const m = txt.match(/(.+?)\s+(?:to|->|-)\s+(.+?)(?:\s+in\s+|$)/i);
+        if (m) {
+          if ($('sourceCity')) $('sourceCity').value = m[1].trim();
+          if ($('destCity')) $('destCity').value = m[2].trim();
+        }
+        sidebar?.classList.remove('hidden');
+        document.body.classList.remove('sidebar-closed');
+        if ($('gmSidebarToggle')) $('gmSidebarToggle').checked = true;
+        $('planBtn')?.click();
+      });
+
+      document.querySelectorAll('[data-gm-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.getAttribute('data-gm-action');
+          drawer?.classList.add('hidden');
+          if (act === 'share') {
+            navigator.clipboard?.writeText(location.href).catch(() => {});
+          } else if (act === 'print') {
+            window.print();
+          } else if (act === 'ai') {
+            $('gmAiPrompt')?.focus();
+          }
+        });
+      });
+
+      const openRev = $('openReviewBtn');
+      const closeRev = $('closeReviewBtn');
+      const revModal = $('reviewModalBackdrop');
+      openRev?.addEventListener('click', () => revModal?.classList.remove('hidden'));
+      closeRev?.addEventListener('click', () => revModal?.classList.add('hidden'));
+      revModal?.addEventListener('click', (e) => {
+        if (e.target === revModal) revModal.classList.add('hidden');
+      });
+      $('carMenuClose')?.addEventListener('click', () => $('carDropdownBtn')?.click());
+    })();
   </script>
   <script src="app.js"></script>
 </body>
