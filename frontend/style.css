@@ -684,3 +684,39 @@ body.mob #carOptionsList { flex: 1; max-height: none; }
 .font-semibold { font-weight: 600; }
 .cursor-pointer { cursor: pointer; }
 .border { border: 1px solid var(--line); }
+/* Mobile App Polish (Matches Web v5 Signal) */
+body.mob #sheet {
+  border-top: 1px solid var(--line2);
+  background: var(--surface);
+}
+
+body.mob #sheetTabs button {
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+
+body.mob #carSpecsBadge:not(:empty) {
+  border-left: 3px solid var(--fuel);
+  background: var(--fuel-l);
+  color: #92400e;
+}
+
+body.mob.pt-ev #carSpecsBadge:not(:empty) {
+  border-left-color: var(--ev);
+  background: var(--ev-l);
+  color: #065f46;
+}
+
+body.mob #planBtn {
+  background: var(--navy);
+  box-shadow: 0 6px 18px rgba(11, 27, 51, 0.22);
+}
+
+body.mob #gmRightLayers {
+  border-radius: 18px;
+  padding: 4px;
+}
+
+body.mob #recenterGpsBtn {
+  border-color: var(--line2);
+}
