@@ -1236,3 +1236,6 @@ body.mob #carOptionsList {
 
 /* Hide old duplicate dock on both Web & Mobile */
 .layer-dock-row { display: none !important; }
+git add frontend/style.css
+git commit -m "Stack recenter GPS button above map layers switcher"
+git push origin main
