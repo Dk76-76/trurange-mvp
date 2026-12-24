@@ -1,53 +1,81 @@
-/* Google Maps Web Shell (Photo 1-4) */
+/* Clean Web Google Maps Override (No whiteout, no clipped Fill button) */
+body.gm-web #map {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  z-index: 1 !important;
+  background: #e5e7eb;
+}
+
 body.gm-web #gmRail {
   position: fixed;
   top: 0;
   left: 0;
   bottom: 0;
-  width: 72px;
-  z-index: 865;
+  width: 68px;
+  z-index: 900;
   background: #ffffff;
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 12px 6px;
+  gap: 8px;
+  padding: 12px 4px;
 }
 
 body.gm-web .rail-btn {
-  width: 58px;
+  width: 56px;
   border: 0;
   background: transparent;
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 8px 4px;
   font-size: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   color: var(--ink);
 }
-body.gm-web .rail-btn span { font-size: 10px; font-weight: 600; color: var(--muted); }
-body.gm-web .rail-btn.active { background: var(--brand-l); color: var(--brand-d); }
+body.gm-web .rail-btn span {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+}
+body.gm-web .rail-btn.active {
+  background: var(--brand-l);
+  color: var(--brand-d);
+}
 
 body.gm-web .gm-drawer {
   position: fixed;
   top: 0;
-  left: 72px;
+  left: 68px;
   bottom: 0;
-  width: 280px;
-  z-index: 920;
+  width: 270px;
+  z-index: 960;
   background: #ffffff;
   border-right: 1px solid var(--line);
   box-shadow: var(--sh2);
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
-body.gm-web .gm-drawer-head { display: flex; justify-content: space-between; align-items: center; }
-body.gm-web .gm-toggle-row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+body.gm-web .gm-drawer.hidden {
+  display: none !important;
+}
+body.gm-web .gm-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+body.gm-web .gm-toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0;
+}
 body.gm-web .gm-item {
   width: 100%;
   text-align: left;
@@ -57,48 +85,83 @@ body.gm-web .gm-item {
   background: transparent;
   font-weight: 600;
 }
-body.gm-web .gm-item:hover { background: var(--soft); }
+body.gm-web .gm-item:hover {
+  background: var(--soft);
+}
+
+body.gm-web #webSidebar {
+  position: fixed !important;
+  top: 14px !important;
+  left: 80px !important;
+  bottom: 98px !important;
+  width: 360px !important;
+  max-width: calc(100vw - 96px) !important;
+  z-index: 880 !important;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: #ffffff;
+}
+body.gm-web.sidebar-closed #webSidebar {
+  display: none !important;
+}
 
 body.gm-web #gmTopBar {
   position: fixed;
   top: 14px;
-  left: 482px;
-  right: 240px;
-  z-index: 855;
+  left: 454px;
+  right: 225px;
+  z-index: 890;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-body.gm-web.sidebar-closed #gmTopBar { left: 92px; }
+body.gm-web.sidebar-closed #gmTopBar {
+  left: 84px;
+}
 
 body.gm-web #gmSearchBox {
   display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 6px 8px 6px 14px;
+  width: 100%;
+  max-width: 480px;
+  padding: 5px 6px 5px 14px;
   border-radius: 999px;
-  max-width: 520px;
+  background: #ffffff;
 }
 body.gm-web #gmAiPrompt {
+  flex: 1 1 auto;
+  min-width: 0;
   border: 0 !important;
-  min-height: 36px !important;
+  min-height: 34px !important;
   padding: 0 !important;
   box-shadow: none !important;
   font-size: 13px !important;
 }
 body.gm-web .btn-sm {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 16px;
   border: 0;
   border-radius: 999px;
-  padding: 0 14px;
   background: var(--brand);
-  color: #fff;
+  color: #ffffff;
   font-weight: 700;
   font-size: 12px;
+  white-space: nowrap;
 }
 
-body.gm-web #gmChips { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; }
+body.gm-web #gmChips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 body.gm-web .gm-chip {
+  flex: 0 0 auto;
   border: 1px solid var(--line);
-  background: #fff;
+  background: #ffffff;
   border-radius: 999px;
   padding: 7px 14px;
   font-size: 12px;
@@ -106,28 +169,40 @@ body.gm-web .gm-chip {
   box-shadow: var(--sh1);
   white-space: nowrap;
 }
-body.gm-web .gm-chip.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+body.gm-web .gm-chip.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
 body.gm-web .gm-chip.ev.active { background: var(--ev); border-color: var(--ev); }
 body.gm-web .gm-chip.fuel.active { background: var(--fuel); border-color: var(--fuel); }
 body.gm-web .gm-chip.alert.active { background: var(--bad); border-color: var(--bad); }
 
-body.gm-web #webSidebar { left: 86px !important; width: 382px !important; }
-
 body.gm-web #gmLayersWrap {
   position: fixed;
-  left: 86px;
-  bottom: 20px;
-  z-index: 860;
+  left: 80px;
+  bottom: 16px;
+  z-index: 910;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+body.gm-web #gmLayersPopover {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #ffffff;
+}
+body.gm-web #gmLayersPopover.hidden {
+  display: none !important;
+}
 body.gm-web #gmLayersBtn,
 body.gm-web .gm-layer-card {
   position: relative;
-  width: 72px;
-  height: 72px;
-  border: 2px solid #fff;
+  width: 70px;
+  height: 70px;
+  border: 2px solid #ffffff;
   border-radius: 14px;
   overflow: hidden;
   padding: 0;
@@ -139,18 +214,16 @@ body.gm-web .gm-layer-card span:last-child {
   position: relative;
   z-index: 2;
   display: block;
-  margin-top: 44px;
+  margin-top: 42px;
   font-size: 11px;
   font-weight: 700;
-  color: #fff;
-  text-shadow: 0 1px 4px rgba(0,0,0,.85);
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 body.gm-web .gm-thumb { position: absolute; inset: 0; }
 body.gm-web .prev-street { background: linear-gradient(135deg, #e2e8f0, #93c5fd); }
 body.gm-web .prev-sat { background: linear-gradient(135deg, #14532d, #0f172a); }
 body.gm-web .prev-ter { background: linear-gradient(135deg, #86efac, #fde68a); }
-body.gm-web #gmLayersPopover { display: flex; gap: 8px; padding: 8px; border-radius: 16px; }
 body.gm-web .gm-layer-card.active { border-color: var(--brand); }
 
-/* Hide floating layer dock on web so only the Google Maps thumbnail dock shows */
 body.gm-web .layer-dock-row { display: none !important; }
