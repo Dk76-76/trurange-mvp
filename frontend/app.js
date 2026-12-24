@@ -119,10 +119,6 @@ function startRouteArrowAnimation(reset = false) {
 
 // Initialize Map
 const map = L.map("map").setView([22.5, 75.5], 5);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  attribution: "&copy; OpenStreetMap contributors",
-  maxZoom: 19,
-}).addTo(map);
 markersLayer.addTo(map);
 
 const routeIncidentsLayer = L.layerGroup().addTo(map);
@@ -154,7 +150,7 @@ function setBaseMapLayer(key = "street") {
       map.removeLayer(layer);
     }
   });
-  if (!baseLayers[nextKey]._map) {
+  if (!map.hasLayer(baseLayers[nextKey])) {
     baseLayers[nextKey].addTo(map);
   }
   activeBaseLayerKey = nextKey;
@@ -163,6 +159,9 @@ function setBaseMapLayer(key = "street") {
     btn.classList.toggle("active", btn.getAttribute("data-map-layer") === nextKey);
   });
 }
+
+setBaseMapLayer("street");
+setTimeout(() => map.invalidateSize(), 200);
 
 function applyMapOverlayFilter(filter = "all") {
   activePoiFilter = filter;
@@ -226,7 +225,11 @@ function mountMapLayerDock() {
   });
 }
 
-window.addEventListener("DOMContentLoaded", mountMapLayerDock);
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", mountMapLayerDock, { once: true });
+} else {
+  mountMapLayerDock();
+}
 
 // Slider UI listeners
 document.getElementById("currentPct")?.addEventListener("input", (e) => {
@@ -808,39 +811,6 @@ async function calculateTrip() {
       source_city: payload.source_city,
       destination_city: payload.destination_city,
       gps_distance_km: Number(data.route?.distance_km || 0),
-      predicted_km: data.range_analysis.expected_km,
-      start_pct: payload.current_pct,
-      avg_speed_kmh: payload.avg_speed_kmh,
-      ac_on: Boolean(payload.ac_on),
-    };
-    saveLastTrip(data, lastTripContext);
-  } catch (err) {
-    errorBox.innerText = formatApiError(err);
-    errorBox.classList.remove("hidden");
-  } finally {
-    btn.disabled = false;
-    btn.innerText = "Calculate TruRange & Route";
-  }
-}
-  btn.disabled = true;
-  btn.innerText = "Calculating...";
-
-  try {
-    const res = await fetch(`${API_BASE}/plan-trip`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(formatApiError(data.detail ?? data, `Request failed (${res.status})`));
-    }
-
-    renderResults(data);
-    lastTripContext = {
-      car_id: payload.car_id,
-      source_city: payload.source_city,
-      destination_city: payload.destination_city,
       predicted_km: data.range_analysis.expected_km,
       start_pct: payload.current_pct,
       avg_speed_kmh: payload.avg_speed_kmh,
