@@ -44,9 +44,9 @@
       <button id="gmAiApplyBtn" class="btn-sm" type="button">Search</button>
     </div>
     <div id="gmVehicleStrip" aria-label="Vehicle type">
-      <button type="button" class="vtype-btn active" data-vtype="EV">⚡ EV</button>
+      <button type="button" class="vtype-btn active" data-vtype="Diesel">🛢️ Diesel</button>
+      <button type="button" class="vtype-btn" data-vtype="EV">⚡ EV</button>
       <button type="button" class="vtype-btn" data-vtype="Petrol">⛽ Petrol</button>
-      <button type="button" class="vtype-btn" data-vtype="Diesel">🛢️ Diesel</button>
       <button type="button" class="vtype-btn" data-vtype="Hybrid">🔋 Hybrid</button>
     </div>
     <div id="gmChips">
@@ -169,7 +169,8 @@
       <div id="cockpitGps"></div>
     </section>
   </aside>
-<!-- Google Maps style Single Layers Button (slides right-to-left on click) -->
+
+  <!-- Right-Side Sliding Map Layers Button -->
   <div id="gmRightLayers" aria-label="Map style">
     <button id="gmLayersToggleBtn" type="button" aria-label="Open map layers">
       <span class="gm-thumb prev-sat"></span>
@@ -190,6 +191,7 @@
       </button>
     </div>
   </div>
+
   <!-- Review Modal (Only on End Drive) -->
   <div id="reviewModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
     <div class="modal-card">
@@ -267,18 +269,6 @@
             if (toast) toast.textContent = 'Link copied.';
           } else if (act === 'print') window.print();
           else if (toast) toast.textContent = 'Coming soon.';
-        });
-      });
-
-      document.querySelectorAll('[data-vtype]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('[data-vtype]').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-          const vtype = btn.getAttribute('data-vtype');
-          const list = Array.from(document.querySelectorAll('#carOptionsList [data-car-id]'));
-          const match = list.find((el) => (el.textContent || '').toLowerCase().includes(vtype.toLowerCase()));
-          if (match) match.click();
-          openSidebar();
         });
       });
 
