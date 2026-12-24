@@ -1145,3 +1145,94 @@ body.mob #carOptionsList {
 .font-semibold { font-weight: 600; }
 .cursor-pointer { cursor: pointer; }
 .border { border: 1px solid var(--line); }
+/* Unified Bottom-Right Layers Button -> Slides Right-to-Left (Web & Mobile) */
+#gmRightLayers {
+  position: fixed !important;
+  right: 72px !important;
+  bottom: calc(var(--fab-b, 20px) + var(--sab, 0px)) !important;
+  z-index: 920 !important;
+  display: flex !important;
+  flex-direction: row-reverse !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 5px !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--sh2) !important;
+}
+
+#gmLayersToggleBtn {
+  position: relative;
+  width: 56px;
+  height: 52px;
+  border: 2px solid #ffffff;
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 0;
+  background: #0f172a;
+  flex: 0 0 auto;
+}
+
+#gmLayersToggleBtn span:last-child {
+  position: relative;
+  z-index: 2;
+  display: block;
+  margin-top: 30px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+#gmLayersTray {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateX(14px);
+  transition: max-width 0.25s ease, opacity 0.2s ease, transform 0.25s ease;
+}
+
+#gmRightLayers.open #gmLayersTray {
+  max-width: 220px;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.gm-layer-card {
+  position: relative;
+  width: 56px;
+  height: 52px;
+  border: 2px solid transparent;
+  border-radius: 11px;
+  overflow: hidden;
+  padding: 0;
+  background: #0f172a;
+  flex: 0 0 auto;
+}
+
+.gm-layer-card.active {
+  border-color: var(--brand);
+}
+
+.gm-layer-card span:last-child {
+  position: relative;
+  z-index: 2;
+  display: block;
+  margin-top: 30px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.gm-thumb { position: absolute; inset: 0; }
+.prev-street { background: linear-gradient(135deg, #e2e8f0, #93c5fd); }
+.prev-sat { background: linear-gradient(135deg, #14532d, #0f172a); }
+.prev-ter { background: linear-gradient(135deg, #86efac, #fde68a); }
+
+/* Hide old duplicate dock on both Web & Mobile */
+.layer-dock-row { display: none !important; }

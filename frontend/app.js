@@ -549,7 +549,8 @@ async function loadCars() {
     const data = await res.json();
     allCars = Array.isArray(data.cars) ? [...data.cars].sort(compareCarsBrandSorted) : [];
 
-    const initialId = allCars.some((c) => c.car_id === "EV02") ? "EV02" : allCars[0]?.car_id;
+    const venueDiesel = allCars.find((c) => /venue/i.test(c.model) && /diesel/i.test(c.powertrain_type) && /\bMT\b/i.test(c.variant || ""));
+    const initialId = venueDiesel?.car_id || (allCars.some((c) => c.car_id === "EV02") ? "EV02" : allCars[0]?.car_id);
     if (initialId) selectCarById(initialId, false);
     renderCarDropdownList("");
 
@@ -1779,5 +1780,36 @@ document.getElementById("toggleCockpitBtn")?.addEventListener("click", () => {
   } else if (wakeLockSentinel) {
     wakeLockSentinel.release().catch(() => {});
     wakeLockSentinel = null;
+  }
+});
+
+// Global delegated listener so ANY [data-map-layer] or [data-poi-filter] button works on Web & Mobile
+document.addEventListener("click", (e) => {
+  const layerBtn = e.target.closest("[data-map-layer]");
+  if (layerBtn) {
+    const key = layerBtn.getAttribute("data-map-layer");
+    setBaseMapLayer(key);
+    const wrap = document.getElementById("gmRightLayers");
+    if (wrap) wrap.classList.remove("open");
+    return;
+  }
+
+  const filterBtn = e.target.closest("[data-poi-filter]");
+  if (filterBtn) {
+    applyMapOverlayFilter(filterBtn.getAttribute("data-poi-filter"));
+    return;
+  }
+
+  const toggleBtn = e.target.closest("#gmLayersToggleBtn");
+  if (toggleBtn) {
+    const wrap = document.getElementById("gmRightLayers");
+    if (wrap) wrap.classList.toggle("open");
+    return;
+  }
+
+  // Close layers tray when clicking outside
+  const wrap = document.getElementById("gmRightLayers");
+  if (wrap && !wrap.contains(e.target)) {
+    wrap.classList.remove("open");
   }
 });

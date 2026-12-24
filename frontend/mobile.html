@@ -162,6 +162,28 @@
     </div>
   </aside>
 
+  <!-- Google Maps style Single Layers Button (slides right-to-left on click) -->
+  <div id="gmRightLayers" aria-label="Map style">
+    <button id="gmLayersToggleBtn" type="button" aria-label="Open map layers">
+      <span class="gm-thumb prev-sat"></span>
+      <span>Layers</span>
+    </button>
+    <div id="gmLayersTray">
+      <button type="button" class="gm-layer-card active" data-map-layer="street">
+        <span class="gm-thumb prev-street"></span>
+        <span>Map</span>
+      </button>
+      <button type="button" class="gm-layer-card" data-map-layer="satellite">
+        <span class="gm-thumb prev-sat"></span>
+        <span>Satellite</span>
+      </button>
+      <button type="button" class="gm-layer-card" data-map-layer="terrain">
+        <span class="gm-thumb prev-ter"></span>
+        <span>Terrain</span>
+      </button>
+    </div>
+  </div>
+
   <button id="recenterGpsBtn" type="button" aria-label="Recenter on my location">◎</button>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -173,6 +195,7 @@
       const sheet = $('sheet');
       const hud = $('cockpitHud');
       const dr = $('pitstopDrawer');
+      const layersWrap = $('gmRightLayers');
 
       const fix = () => setTimeout(() => window.map && window.map.invalidateSize && window.map.invalidateSize(), 300);
       const land = () => matchMedia('(orientation:landscape) and (max-height:520px)').matches;
@@ -180,7 +203,9 @@
       function fab() {
         let top = land() ? innerHeight : sheet.getBoundingClientRect().top;
         if (!dr.classList.contains('hidden')) top = Math.min(top, dr.getBoundingClientRect().top);
-        R.style.setProperty('--fab-b', (land() ? 16 : Math.max(16, innerHeight - top + 12)) + 'px');
+        const b = (land() ? 16 : Math.max(16, innerHeight - top + 12)) + 'px';
+        R.style.setProperty('--fab-b', b);
+        if (layersWrap) layersWrap.style.bottom = b;
       }
 
       let wl = null;
