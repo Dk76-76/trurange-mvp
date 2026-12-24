@@ -13,14 +13,6 @@
 <body class="web">
   <div id="map"></div>
 
-  <!-- Top-Center Google Maps style filter chips -->
-  <div id="mapFilterBar" aria-label="Map filters">
-    <button type="button" class="filter-chip active" data-poi-filter="all">All</button>
-    <button type="button" class="filter-chip ev" data-poi-filter="ev">⚡ EV Chargers</button>
-    <button type="button" class="filter-chip fuel" data-poi-filter="fuel">⛽ Fuel Pumps</button>
-    <button type="button" class="filter-chip alert" data-poi-filter="alerts">⚠ Road Alerts</button>
-  </div>
-
   <!-- Top-Right Action Pills -->
   <div id="topActions">
     <button id="toggleCockpitBtn" class="pill" type="button">Cockpit Mode</button>
@@ -30,11 +22,11 @@
   <!-- Clean Floating Left Sidebar (Map stays 100% open) -->
   <aside id="webSidebar" class="card" aria-label="Trip planner">
     <div class="brand-row">
+      <div class="brand-mark" aria-hidden="true">T</div>
       <div>
         <h1 class="brand-title">TruRange</h1>
-        <p class="brand-sub">Real-world EV &amp; Fuel range planner</p>
+        <p class="brand-sub">Drive Far. Drive Sure.</p>
       </div>
-      <span id="carSpecsBadge" class="spec-badge">EV</span>
     </div>
 
     <div class="sec">
@@ -53,6 +45,7 @@
         </div>
         <input type="hidden" id="carSelect" value="EV01">
       </div>
+      <span id="carSpecsBadge"></span>
 
       <label for="sourceCity">From</label>
       <div class="field">
@@ -91,7 +84,7 @@
       <div id="gpsStatus" role="status"></div>
     </div>
 
-    <div id="route-options-panel" class="hidden">
+    <div id="route-options-panel" style="display:none">
       <div class="sub-head">Routes <span id="route-options-count">0 options</span></div>
       <div id="route-options-bar"></div>
     </div>
@@ -174,22 +167,6 @@
       <button id="fbSubmitBtn" class="btn" type="button" style="width:100%;margin-top:12px;">Save Trip Review</button>
       <div id="fbStatus"></div>
     </div>
-  </div>
-
-  <!-- Google Maps style Bottom-Right Thumbnail Layer Switcher -->
-  <div id="mapThumbDock" aria-label="Map layers">
-    <button type="button" class="thumb-card active" data-map-layer="street">
-      <span class="thumb-preview prev-street"></span>
-      <span class="thumb-label">Map</span>
-    </button>
-    <button type="button" class="thumb-card" data-map-layer="satellite">
-      <span class="thumb-preview prev-sat"></span>
-      <span class="thumb-label">Satellite</span>
-    </button>
-    <button type="button" class="thumb-card" data-map-layer="terrain">
-      <span class="thumb-preview prev-ter"></span>
-      <span class="thumb-label">Terrain</span>
-    </button>
   </div>
 
   <!-- Pitstop Details Drawer -->
