@@ -119,3 +119,143 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--pri)}
  #recenterGpsBtn{right:calc(46vw + 12px)}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+:root {
+  --bg-canvas: #f8fafc;
+  --surface: #ffffff;
+  --surface-soft: #f1f5f9;
+  --ink: #0f172a;
+  --muted: #475569;
+  --border: #e2e8f0;
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --ev: #059669;
+  --fuel: #d97706;
+  --danger: #dc2626;
+  --fab-b: 24px;
+  --vvh: 100vh;
+}
+
+html, body, #map {
+  height: 100%;
+  margin: 0;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background: var(--bg-canvas);
+}
+
+.mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.card, .pill, .layer-dock {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+}
+
+.btn {
+  background: var(--brand);
+  color: #ffffff;
+  border: 0;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--brand-hover);
+}
+
+.pill {
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pill.alert {
+  background: #fef2f2;
+  color: var(--danger);
+  border-color: #fecaca;
+}
+
+/* Floating Map Layer Dock */
+.layer-dock {
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--fab-b) + 56px);
+  z-index: 850;
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: calc(100vw - 28px);
+}
+
+.layer-dock-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.layer-btn, .layer-chip {
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layer-btn.active, .layer-chip.active {
+  background: var(--brand);
+  color: #ffffff;
+  border-color: var(--brand);
+}
+
+.layer-chip.ev.active {
+  background: var(--ev);
+  border-color: var(--ev);
+}
+
+.layer-chip.fuel.active {
+  background: var(--fuel);
+  border-color: var(--fuel);
+}
+
+.layer-chip.alert.active {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Mobile sheet & recenter FAB */
+#recenterGpsBtn {
+  position: fixed;
+  right: 14px;
+  bottom: var(--fab-b);
+  z-index: 860;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--brand);
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+}
+
+/* Cockpit contrast override */
+body.cockpit .card,
+body.cockpit .layer-dock {
+  background: #0b1120;
+  color: #f8fafc;
+  border-color: #1e293b;
+}

@@ -127,6 +127,107 @@ markersLayer.addTo(map);
 
 const routeIncidentsLayer = L.layerGroup().addTo(map);
 
+// --- Base Map Layers (Street / Satellite / Terrain) & Overlay Toggles ---
+const baseLayers = {
+  street: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors",
+    maxZoom: 19,
+  }),
+  satellite: L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { attribution: "Tiles &copy; Esri", maxZoom: 19 }
+  ),
+  terrain: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenTopoMap",
+    maxZoom: 17,
+  }),
+};
+
+let activeBaseLayerKey = "street";
+const poiMarkersLayer = L.layerGroup().addTo(map);
+let activePoiFilter = "all"; // "all" | "ev" | "fuel" | "alerts"
+
+function setBaseMapLayer(key = "street") {
+  const nextKey = baseLayers[key] ? key : "street";
+  Object.entries(baseLayers).forEach(([k, layer]) => {
+    if (k !== nextKey && map.hasLayer(layer)) {
+      map.removeLayer(layer);
+    }
+  });
+  if (!baseLayers[nextKey]._map) {
+    baseLayers[nextKey].addTo(map);
+  }
+  activeBaseLayerKey = nextKey;
+
+  document.querySelectorAll("[data-map-layer]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-map-layer") === nextKey);
+  });
+}
+
+function applyMapOverlayFilter(filter = "all") {
+  activePoiFilter = filter;
+  const showAlerts = filter === "all" || filter === "alerts";
+  if (showAlerts && !map.hasLayer(routeIncidentsLayer)) {
+    routeIncidentsLayer.addTo(map);
+  } else if (!showAlerts && map.hasLayer(routeIncidentsLayer)) {
+    map.removeLayer(routeIncidentsLayer);
+  }
+
+  poiMarkersLayer.clearLayers();
+  const stops = latestTripData?.pitstop_plan?.stops || [];
+  stops.forEach((stop) => {
+    const st = stop.primary_station;
+    if (!st || typeof st.lat !== "number" || typeof st.lon !== "number") return;
+    const isEv = String(latestTripData?.powertrain_type || "").toUpperCase() === "EV";
+    if (filter === "ev" && !isEv) return;
+    if (filter === "fuel" && isEv) return;
+
+    L.circleMarker([st.lat, st.lon], {
+      radius: 7,
+      color: "#ffffff",
+      weight: 2,
+      fillColor: isEv ? "#059669" : "#d97706",
+      fillOpacity: 0.95,
+    })
+      .bindPopup(`<b>${escapeHtml(st.name || "Station")}</b>`)
+      .addTo(poiMarkersLayer);
+  });
+
+  document.querySelectorAll("[data-poi-filter]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-poi-filter") === filter);
+  });
+}
+
+function mountMapLayerDock() {
+  if (document.getElementById("trurangeLayerDock")) return;
+  const dock = document.createElement("div");
+  dock.id = "trurangeLayerDock";
+  dock.className = "layer-dock";
+  dock.innerHTML = `
+    <div class="layer-dock-row">
+      <button type="button" class="layer-btn active" data-map-layer="street">Street</button>
+      <button type="button" class="layer-btn" data-map-layer="satellite">Satellite</button>
+      <button type="button" class="layer-btn" data-map-layer="terrain">Terrain</button>
+    </div>
+    <div class="layer-dock-row">
+      <button type="button" class="layer-chip active" data-poi-filter="all">All</button>
+      <button type="button" class="layer-chip ev" data-poi-filter="ev">EV Chargers</button>
+      <button type="button" class="layer-chip fuel" data-poi-filter="fuel">Fuel Pumps</button>
+      <button type="button" class="layer-chip alert" data-poi-filter="alerts">Alerts</button>
+    </div>
+  `;
+  document.body.appendChild(dock);
+
+  dock.querySelectorAll("[data-map-layer]").forEach((btn) => {
+    btn.addEventListener("click", () => setBaseMapLayer(btn.getAttribute("data-map-layer")));
+  });
+  dock.querySelectorAll("[data-poi-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => applyMapOverlayFilter(btn.getAttribute("data-poi-filter")));
+  });
+}
+
+window.addEventListener("DOMContentLoaded", mountMapLayerDock);
+
 // Slider UI listeners
 document.getElementById("currentPct")?.addEventListener("input", (e) => {
   const el = document.getElementById("pctVal");
