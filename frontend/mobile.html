@@ -1,136 +1,303 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>TruRange</title>
-<meta name="theme-color" content="#ffffff">
-<link rel="manifest" href="manifest.json">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <title>TruRange</title>
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.json">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body class="mob">
-<div id="map"></div>
-<div id="topActions">
-  <button id="toggleCockpitBtn" class="pill" type="button">Cockpit Mode</button>
-  <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
-</div>
-
-<section id="sheet" class="card" data-snap="0" aria-label="Trip panel">
-  <button id="sheetHandle" aria-label="Drag panel"><i></i></button>
-  <div id="sheetTabs" role="tablist">
-    <button id="tabPlan" role="tab" aria-selected="true">Plan</button>
-    <button id="tabRoute" role="tab" aria-selected="false">Route &amp; Stops</button>
-    <button id="tabDrive" role="tab" aria-selected="false">Drive Mode</button>
+  <div id="map"></div>
+  <div id="topActions">
+    <button id="toggleCockpitBtn" class="pill" type="button">Cockpit Mode</button>
+    <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
   </div>
 
-  <div id="secPlan" class="sec">
-    <label>Vehicle</label>
-    <div id="carDropdownWrapper">
-      <button id="carDropdownBtn" type="button"><span id="carDropdownLabel">Select vehicle</span><span aria-hidden="true">▾</span></button>
-      <div id="carDropdownMenu" class="hidden">
-        <div id="carMenuHead"><input id="carSearchInput" type="search" placeholder="Search brand or model" autocomplete="off"><button id="carMenuClose" class="ghost" type="button" style="padding:0 14px">Close</button></div>
-        <ul id="carOptionsList"></ul>
+  <section id="sheet" class="card" data-snap="0" aria-label="Trip panel">
+    <button id="sheetHandle" aria-label="Drag panel"><i></i></button>
+    <div id="sheetTabs" role="tablist">
+      <button id="tabPlan" role="tab" aria-selected="true">Plan</button>
+      <button id="tabRoute" role="tab" aria-selected="false">Route &amp; Stops</button>
+      <button id="tabDrive" role="tab" aria-selected="false">Drive Mode</button>
+    </div>
+
+    <div id="secPlan" class="sec">
+      <label>Vehicle</label>
+      <div id="carDropdownWrapper">
+        <button id="carDropdownBtn" type="button">
+          <span id="carDropdownLabel">Select vehicle</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <div id="carDropdownMenu" class="hidden">
+          <div id="carMenuHead">
+            <input id="carSearchInput" type="search" placeholder="Search brand or model" autocomplete="off">
+            <button id="carMenuClose" class="ghost" type="button" style="padding:0 14px">Close</button>
+          </div>
+          <ul id="carOptionsList"></ul>
+        </div>
+        <input type="hidden" id="carSelect" value="EV01">
       </div>
-      <input type="hidden" id="carSelect" value="EV01">
-    </div>
-    <span id="carSpecsBadge"></span>
-    <label for="sourceCity">From</label>
-    <div class="field"><input id="sourceCity" type="text" autocomplete="off" placeholder="Start city or place"><button id="pickStartMapBtn" class="ghost" type="button" aria-label="Pick start on map">📍</button><ul id="sourceSuggestions" class="sugg hidden"></ul></div>
-    <label for="destCity">To</label>
-    <div class="field"><input id="destCity" type="text" autocomplete="off" placeholder="Destination"><button id="pickDestMapBtn" class="ghost" type="button" aria-label="Pick destination on map">📍</button><ul id="destSuggestions" class="sugg hidden"></ul></div>
-    <label for="currentPct">Starting charge / fuel <b id="pctVal">80%</b></label><input id="currentPct" type="range" min="5" max="100" value="80">
-    <label for="reservePct">Arrival reserve <b id="reserveVal">10%</b></label><input id="reservePct" type="range" min="0" max="30" value="10">
-    <label for="avgSpeed">Average speed <b id="speedVal">90 km/h</b></label><input id="avgSpeed" type="range" min="40" max="130" value="90">
-    <div class="field" style="margin-top:12px;align-items:center;justify-content:space-between">
-      <label style="margin:0;gap:8px;justify-content:flex-start"><input id="acOn" type="checkbox" checked> AC on</label>
-      <label style="margin:0;gap:8px">Load kg <input id="payloadKg" type="number" inputmode="numeric" min="0" max="800" value="150" style="width:90px"></label>
-    </div>
-    <button id="planBtn" class="btn" type="button">Plan trip</button>
-    <div id="errorBox" class="hidden" role="alert"></div>
-    <div id="gpsStatus" role="status"></div>
-  </div>
+      <span id="carSpecsBadge"></span>
 
-  <div id="secRoute" class="sec">
-    <div id="route-options-panel" class="hidden"><span id="route-options-count">0 routes</span><div id="route-options-bar"></div></div>
-    <div id="resultsPanel" class="hidden">
-      <div class="kpis">
-        <div class="kpi"><span class="lbl">Distance</span><b id="resDist">--</b></div>
-        <div class="kpi"><span class="lbl">Drive time</span><b id="resTime">--</b></div>
-        <div class="kpi"><span class="lbl">Range band</span><b id="resBand">--</b></div>
-        <div class="kpi"><span class="lbl">Expected arrival</span><b id="resExpected">--</b></div>
+      <label for="sourceCity">From</label>
+      <div class="field">
+        <input id="sourceCity" type="text" autocomplete="off" placeholder="Start city or place">
+        <button id="pickStartMapBtn" class="ghost" type="button" aria-label="Pick start on map">📍</button>
+        <ul id="sourceSuggestions" class="sugg hidden"></ul>
       </div>
-      <div class="chips"><span class="chip">Stops <b id="resStops">--</b></span><span class="chip">Stop time <b id="resStopTime">--</b></span><span class="chip">Temp <b id="resTemp">--</b></span>
-        <button id="toggleArrowBtn" class="pill" type="button" style="height:36px;min-height:36px">Route arrows</button></div>
-      <div id="impactBox"></div>
-      <div id="pitstopsContainer"></div>
-      <div class="fb"><div><label for="fbActualKm" style="margin-top:0">Actual km driven</label><input id="fbActualKm" type="number" inputmode="decimal"></div>
-        <div><label for="fbEndPct" style="margin-top:0">Ended with %</label><input id="fbEndPct" type="number" inputmode="decimal"></div>
-        <button id="fbSubmitBtn" class="btn" type="button">Send feedback</button><div id="fbStatus"></div></div>
+
+      <label for="destCity">To</label>
+      <div class="field">
+        <input id="destCity" type="text" autocomplete="off" placeholder="Destination">
+        <button id="pickDestMapBtn" class="ghost" type="button" aria-label="Pick destination on map">📍</button>
+        <ul id="destSuggestions" class="sugg hidden"></ul>
+      </div>
+
+      <label for="currentPct">Starting charge / fuel <b id="pctVal">80%</b></label>
+      <input id="currentPct" type="range" min="5" max="100" value="80">
+
+      <label for="reservePct">Arrival reserve <b id="reserveVal">10%</b></label>
+      <input id="reservePct" type="range" min="0" max="30" value="10">
+
+      <label for="avgSpeed">Average speed <b id="speedVal">90 km/h</b></label>
+      <input id="avgSpeed" type="range" min="40" max="130" value="90">
+
+      <div class="field" style="margin-top:12px;align-items:center;justify-content:space-between">
+        <label style="margin:0;gap:8px;justify-content:flex-start">
+          <input id="acOn" type="checkbox" checked> AC on
+        </label>
+        <label style="margin:0;gap:8px">
+          Load kg <input id="payloadKg" type="number" inputmode="numeric" min="0" max="800" value="150" style="width:90px">
+        </label>
+      </div>
+
+      <button id="planBtn" class="btn" type="button">Plan trip</button>
+      <div id="errorBox" class="hidden" role="alert"></div>
+      <div id="gpsStatus" role="status"></div>
     </div>
-  </div>
 
-  <div id="secDrive" class="sec">
-    <section id="cockpitHud" class="hidden" aria-label="Drive Mode HUD">
-      <div id="cockpitRouteTitle"></div>
-      <div class="kpi"><span class="lbl">Cost</span><b id="cockpitCost">--</b></div>
-      <div class="kpi"><span class="lbl">Reserve</span><b id="cockpitReserve">--</b></div>
-      <div class="kpi"><span class="lbl">Range band</span><b id="cockpitRangeBand">--</b></div>
-      <div class="kpi"><span class="lbl">Expected arrival</span><b id="cockpitExpected">--</b></div>
-      <div class="kpi" style="grid-column:span 2"><span class="lbl">Next stop</span><b id="cockpitNextStop">--</b><span id="cockpitNextStopMeta" class="sub"></span></div>
-      <div class="kpi"><span class="lbl">Temp</span><b id="cockpitTemp">--</b></div>
-      <div id="cockpitGps"></div>
-    </section>
-    <p id="driveHint" class="sub" style="padding:8px 0">Turn on Cockpit Mode to see live drive stats here.</p>
-  </div>
-</section>
+    <div id="secRoute" class="sec">
+      <div id="route-options-panel" class="hidden">
+        <span id="route-options-count">0 routes</span>
+        <div id="route-options-bar"></div>
+      </div>
 
-<aside id="pitstopDrawer" class="card hidden" aria-label="Pitstop details">
-  <button id="closePitstopDrawerBtn" class="ghost" type="button" aria-label="Close">✕</button>
-  <span id="drawerStopBadge"></span><h2 id="drawerStationName"></h2><div id="drawerStationMeta"></div>
-  <ul id="drawerAltsList"></ul>
-  <div class="acts"><a id="drawerMapsLink" href="#" target="_blank" rel="noopener">Open in Maps</a><button id="drawerFocusMapBtn" type="button">Show on map</button></div>
-</aside>
-<button id="recenterGpsBtn" type="button" aria-label="Recenter on my location">◎</button>
+      <div id="resultsPanel" class="hidden">
+        <div class="kpis">
+          <div class="kpi"><span class="lbl">Distance</span><b id="resDist">--</b></div>
+          <div class="kpi"><span class="lbl">Drive time</span><b id="resTime">--</b></div>
+          <div class="kpi"><span class="lbl">Range band</span><b id="resBand">--</b></div>
+          <div class="kpi"><span class="lbl">Expected arrival</span><b id="resExpected">--</b></div>
+        </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-window.TRURANGE_API='https://dk76-76--trurange-api-fastapi-app.us-east.modal.run';
-(()=>{
-const $=id=>document.getElementById(id),R=document.documentElement,sheet=$('sheet'),hud=$('cockpitHud'),dr=$('pitstopDrawer');
-const fix=()=>setTimeout(()=>window.map&&map.invalidateSize&&map.invalidateSize(),300);
-const land=()=>matchMedia('(orientation:landscape) and (max-height:520px)').matches;
-// ◎ rides above the sheet and the pitstop drawer
-function fab(){let top=land()?innerHeight:sheet.getBoundingClientRect().top;if(!dr.classList.contains('hidden'))top=Math.min(top,dr.getBoundingClientRect().top);R.style.setProperty('--fab-b',(land()?16:Math.max(16,innerHeight-top+12))+'px')}
-// wake lock (Drive Mode)
-let wl;async function wake(on){try{if(on&&'wakeLock' in navigator)wl=await navigator.wakeLock.request('screen');else if(wl){await wl.release();wl=null}}catch(e){}}
-// 3-snap sheet: 0 Plan, 1 Route & Stops, 2 Drive Mode
-function snap(i){sheet.dataset.snap=i;sheet.style.transform='';['Plan','Route','Drive'].forEach((n,k)=>$('tab'+n).setAttribute('aria-selected',k==i));wake(i==2||!hud.classList.contains('hidden'));setTimeout(()=>{fab();fix()},320)}
-['Plan','Route','Drive'].forEach((n,k)=>$('tab'+n).onclick=()=>snap(k));
-const vis=[.5,.8,.36];let y0,v0;const H=$('sheetHandle');
-H.onpointerdown=e=>{y0=e.clientY;v0=innerHeight-sheet.getBoundingClientRect().top;sheet.classList.add('drag');H.setPointerCapture(e.pointerId)};
-H.onpointermove=e=>{if(y0==null)return;const v=Math.min(innerHeight*.9,Math.max(innerHeight*.2,v0+y0-e.clientY));sheet.style.transform='translateY('+(innerHeight*.9-v)+'px)'};
-H.onpointerup=e=>{if(y0==null)return;const v=(v0+y0-e.clientY)/innerHeight;y0=null;sheet.classList.remove('drag');snap(vis.reduce((b,x,i)=>Math.abs(x-v)<Math.abs(vis[b]-v)?i:b,0))};
-// auto-switch tabs when app.js reveals results / HUD
-const rp=$('resultsPanel');
-new MutationObserver(()=>{if(!rp.classList.contains('hidden')&&sheet.dataset.snap==0)snap(1)}).observe(rp,{attributes:true,attributeFilter:['class']});
-new MutationObserver(()=>{const on=!hud.classList.contains('hidden');$('driveHint').classList.toggle('hidden',on);if(on)snap(2);else wake(false)}).observe(hud,{attributes:true,attributeFilter:['class']});
-new MutationObserver(()=>setTimeout(fab,300)).observe(dr,{attributes:true,attributeFilter:['class']});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sheet.dataset.snap==2)wake(true)});
-// vehicle search sized to the visual viewport (keyboard-safe)
-function vv(){R.style.setProperty('--vvh',(window.visualViewport?visualViewport.height:innerHeight)+'px')}
-if(window.visualViewport)visualViewport.addEventListener('resize',vv);vv();
-$('carMenuClose').onclick=()=>$('carDropdownBtn').click();
-$('carDropdownBtn').addEventListener('click',()=>setTimeout(()=>{if(!$('carDropdownMenu').classList.contains('hidden'))$('carSearchInput').focus()},60));
-// raw coordinates -> "Destination Pin"
-const C=/-?\d+\.\d{3,},\s*-?\d+\.\d{3,}/,CG=new RegExp(C,'g');
-function scrub(n){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode())if(C.test(t.nodeValue))t.nodeValue=t.nodeValue.replace(CG,'Destination Pin')}
-['resultsPanel','cockpitRouteTitle','impactBox','drawerStationMeta'].forEach(id=>new MutationObserver(()=>scrub($(id))).observe($(id),{childList:true,subtree:true,characterData:true}));
-['resize','orientationchange'].forEach(e=>addEventListener(e,()=>{vv();fab();fix()}));
-$('planBtn').addEventListener('click',fix);
-snap(0);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-})();
-</script>
-<script src="app.js"></script>
-</body></html>
+        <div class="chips">
+          <span class="chip">Stops <b id="resStops">--</b></span>
+          <span class="chip">Stop time <b id="resStopTime">--</b></span>
+          <span class="chip">Temp <b id="resTemp">--</b></span>
+          <button id="toggleArrowBtn" class="pill" type="button" style="height:36px;min-height:36px">Route arrows</button>
+        </div>
+
+        <div id="impactBox"></div>
+        <div id="pitstopsContainer"></div>
+
+        <div class="fb">
+          <div>
+            <label for="fbOdoStart" style="margin-top:0">Odometer Start (km)</label>
+            <input id="fbOdoStart" type="number" inputmode="decimal" placeholder="e.g. 5000">
+          </div>
+          <div>
+            <label for="fbOdoEnd" style="margin-top:0">Odometer End (km)</label>
+            <input id="fbOdoEnd" type="number" inputmode="decimal" placeholder="e.g. 5036">
+          </div>
+          <div>
+            <label for="fbActualKm" style="margin-top:0">Actual km driven</label>
+            <input id="fbActualKm" type="number" inputmode="decimal" placeholder="Auto or manual">
+          </div>
+          <div>
+            <label for="fbEndPct" id="fbEndLabel" style="margin-top:0">Ended with %</label>
+            <input id="fbEndPct" type="number" inputmode="decimal" placeholder="e.g. 68">
+          </div>
+          <div>
+            <label for="fbFuelCost" style="margin-top:0">Fuel / Energy (₹)</label>
+            <input id="fbFuelCost" type="number" inputmode="decimal" placeholder="e.g. 240">
+          </div>
+          <div>
+            <label for="fbTollCost" style="margin-top:0">Toll Paid (₹)</label>
+            <input id="fbTollCost" type="number" inputmode="decimal" placeholder="e.g. 39">
+          </div>
+          <button id="fbSubmitBtn" class="btn" type="button">Send feedback</button>
+          <div id="fbStatus"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="secDrive" class="sec">
+      <section id="cockpitHud" class="hidden" aria-label="Drive Mode HUD">
+        <div id="cockpitRouteTitle"></div>
+        <div class="kpi"><span class="lbl">Cost</span><b id="cockpitCost">--</b></div>
+        <div class="kpi"><span class="lbl">Reserve</span><b id="cockpitReserve">--</b></div>
+        <div class="kpi"><span class="lbl">Range band</span><b id="cockpitRangeBand">--</b></div>
+        <div class="kpi"><span class="lbl">Expected arrival</span><b id="cockpitExpected">--</b></div>
+        <div class="kpi" style="grid-column:span 2">
+          <span class="lbl">Next stop</span>
+          <b id="cockpitNextStop">--</b>
+          <span id="cockpitNextStopMeta" class="sub"></span>
+        </div>
+        <div class="kpi"><span class="lbl">Temp</span><b id="cockpitTemp">--</b></div>
+        <div id="cockpitGps"></div>
+      </section>
+      <p id="driveHint" class="sub" style="padding:8px 0">Turn on Cockpit Mode to see live drive stats here.</p>
+    </div>
+  </section>
+
+  <aside id="pitstopDrawer" class="card hidden" aria-label="Pitstop details">
+    <button id="closePitstopDrawerBtn" class="ghost" type="button" aria-label="Close">✕</button>
+    <span id="drawerStopBadge"></span>
+    <h2 id="drawerStationName"></h2>
+    <div id="drawerStationMeta"></div>
+    <ul id="drawerAltsList"></ul>
+    <div class="acts">
+      <a id="drawerMapsLink" href="#" target="_blank" rel="noopener">Open in Maps</a>
+      <button id="drawerFocusMapBtn" type="button">Show on map</button>
+    </div>
+  </aside>
+
+  <button id="recenterGpsBtn" type="button" aria-label="Recenter on my location">◎</button>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    window.TRURANGE_API = 'https://dk76-76--trurange-api-fastapi-app.us-east.modal.run';
+    (() => {
+      const $ = id => document.getElementById(id);
+      const R = document.documentElement;
+      const sheet = $('sheet');
+      const hud = $('cockpitHud');
+      const dr = $('pitstopDrawer');
+
+      const fix = () => setTimeout(() => window.map && window.map.invalidateSize && window.map.invalidateSize(), 300);
+      const land = () => matchMedia('(orientation:landscape) and (max-height:520px)').matches;
+
+      // Recenter button rides above the sheet and the pitstop drawer
+      function fab() {
+        let top = land() ? innerHeight : sheet.getBoundingClientRect().top;
+        if (!dr.classList.contains('hidden')) top = Math.min(top, dr.getBoundingClientRect().top);
+        R.style.setProperty('--fab-b', (land() ? 16 : Math.max(16, innerHeight - top + 12)) + 'px');
+      }
+
+      // Wake lock (Drive Mode)
+      let wl = null;
+      async function wake(on) {
+        try {
+          if (on && 'wakeLock' in navigator) {
+            wl = await navigator.wakeLock.request('screen');
+          } else if (wl) {
+            await wl.release();
+            wl = null;
+          }
+        } catch (e) {}
+      }
+
+      // 3-snap sheet: 0 Plan, 1 Route & Stops, 2 Drive Mode
+      function snap(i) {
+        sheet.dataset.snap = i;
+        sheet.style.transform = '';
+        ['Plan', 'Route', 'Drive'].forEach((n, k) => $('tab' + n).setAttribute('aria-selected', k === i));
+        wake(i === 2 || !hud.classList.contains('hidden'));
+        setTimeout(() => { fab(); fix(); }, 320);
+      }
+      ['Plan', 'Route', 'Drive'].forEach((n, k) => {
+        $('tab' + n).onclick = () => snap(k);
+      });
+
+      const vis = [0.5, 0.8, 0.36];
+      let y0 = null;
+      let v0 = 0;
+      const H = $('sheetHandle');
+      H.onpointerdown = e => {
+        y0 = e.clientY;
+        v0 = innerHeight - sheet.getBoundingClientRect().top;
+        sheet.classList.add('drag');
+        H.setPointerCapture(e.pointerId);
+      };
+      H.onpointermove = e => {
+        if (y0 === null) return;
+        const v = Math.min(innerHeight * 0.9, Math.max(innerHeight * 0.2, v0 + y0 - e.clientY));
+        sheet.style.transform = 'translateY(' + (innerHeight * 0.9 - v) + 'px)';
+      };
+      H.onpointerup = e => {
+        if (y0 === null) return;
+        const v = (v0 + y0 - e.clientY) / innerHeight;
+        y0 = null;
+        sheet.classList.remove('drag');
+        snap(vis.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(vis[b] - v) ? i : b), 0));
+      };
+
+      // Auto-switch tabs when app.js reveals results / HUD
+      const rp = $('resultsPanel');
+      new MutationObserver(() => {
+        if (!rp.classList.contains('hidden') && sheet.dataset.snap === '0') snap(1);
+      }).observe(rp, { attributes: true, attributeFilter: ['class'] });
+
+      new MutationObserver(() => {
+        const on = !hud.classList.contains('hidden');
+        $('driveHint').classList.toggle('hidden', on);
+        if (on) snap(2);
+        else wake(false);
+      }).observe(hud, { attributes: true, attributeFilter: ['class'] });
+
+      new MutationObserver(() => setTimeout(fab, 300)).observe(dr, { attributes: true, attributeFilter: ['class'] });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && sheet.dataset.snap === '2') wake(true);
+      });
+
+      // Vehicle search sized to the visual viewport (keyboard-safe)
+      function vv() {
+        R.style.setProperty('--vvh', (window.visualViewport ? visualViewport.height : innerHeight) + 'px');
+      }
+      if (window.visualViewport) visualViewport.addEventListener('resize', vv);
+      vv();
+
+      $('carMenuClose').onclick = () => $('carDropdownBtn').click();
+      $('carDropdownBtn').addEventListener('click', () => {
+        setTimeout(() => {
+          if (!$('carDropdownMenu').classList.contains('hidden')) $('carSearchInput').focus();
+        }, 60);
+      });
+
+      // Raw coordinates -> "Destination Pin"
+      const C = /-?\d+\.\d{3,},\s*-?\d+\.\d{3,}/;
+      const CG = new RegExp(C, 'g');
+      function scrub(n) {
+        if (!n) return;
+        const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+        let t;
+        while ((t = w.nextNode())) {
+          if (C.test(t.nodeValue)) t.nodeValue = t.nodeValue.replace(CG, 'Destination Pin');
+        }
+      }
+      ['resultsPanel', 'cockpitRouteTitle', 'impactBox', 'drawerStationMeta'].forEach(id => {
+        const el = $(id);
+        if (el) {
+          new MutationObserver(() => scrub(el)).observe(el, {
+            childList: true,
+            subtree: true,
+            characterData: true
+          });
+        }
+      });
+
+      ['resize', 'orientationchange'].forEach(e => addEventListener(e, () => { vv(); fab(); fix(); }));
+      $('planBtn').addEventListener('click', fix);
+      snap(0);
+
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+    })();
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>
