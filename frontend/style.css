@@ -259,3 +259,79 @@ body.cockpit .layer-dock {
   color: #f8fafc;
   border-color: #1e293b;
 }
+
+/* Desktop Web Layout */
+body.web #webSidebar {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  bottom: 16px;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 16px;
+  z-index: 840;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body.web #topActions {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 860;
+  display: flex;
+  gap: 8px;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.brand-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.spec-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--brand);
+  border: 1px solid var(--border);
+}
+
+.row-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+  gap: 8px;
+}
+
+.inline-check, .inline-num {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin: 0;
+}
+
+.inline-num input {
+  width: 84px;
+}

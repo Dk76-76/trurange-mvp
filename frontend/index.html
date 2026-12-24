@@ -1,122 +1,179 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>TruRange | Drive Far. Drive Sure.</title>
-<meta name="theme-color" content="#ffffff">
-<link rel="manifest" href="manifest.json">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TruRange — Smart Range &amp; Route Planner</title>
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.json">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body class="web">
-<div id="map"></div>
+  <div id="map"></div>
 
-<aside id="planner" class="card" aria-label="Trip planner">
-  <div class="phead"><div><div class="brand">TruRange</div><div class="sub">Drive Far. Drive Sure.</div></div>
-    <button id="sidebarToggle" aria-label="Collapse planner" aria-expanded="true">‹</button></div>
-  <div id="plannerBody">
-    <label>Vehicle</label>
-    <div id="carDropdownWrapper">
-      <button id="carDropdownBtn" type="button"><span id="carDropdownLabel">Select vehicle</span><span aria-hidden="true">▾</span></button>
-      <div id="carDropdownMenu" class="hidden">
-        <div id="carMenuHead"><input id="carSearchInput" type="search" placeholder="Search brand or model" autocomplete="off"></div>
-        <ul id="carOptionsList"></ul>
+  <!-- Top-Right Action Pills -->
+  <div id="topActions">
+    <button id="toggleCockpitBtn" class="pill" type="button">Cockpit Mode</button>
+    <button id="reportIncidentBtn" class="pill alert" type="button">Report Incident</button>
+  </div>
+
+  <!-- Floating Left Planner Card -->
+  <aside id="webSidebar" class="card" aria-label="Trip planner">
+    <div class="brand-row">
+      <div>
+        <h1 class="brand-title">TruRange</h1>
+        <p class="brand-sub">Real-world EV &amp; Fuel range planner</p>
       </div>
-      <input type="hidden" id="carSelect" value="EV01">
+      <span id="carSpecsBadge" class="spec-badge">EV</span>
     </div>
-    <span id="carSpecsBadge"></span>
-    <label for="sourceCity">From</label>
-    <div class="field"><input id="sourceCity" type="text" autocomplete="off" placeholder="Start city or place"><button id="pickStartMapBtn" class="ghost" type="button" aria-label="Pick start on map">📍</button><ul id="sourceSuggestions" class="sugg hidden"></ul></div>
-    <label for="destCity">To</label>
-    <div class="field"><input id="destCity" type="text" autocomplete="off" placeholder="Destination"><button id="pickDestMapBtn" class="ghost" type="button" aria-label="Pick destination on map">📍</button><ul id="destSuggestions" class="sugg hidden"></ul></div>
-    <label for="currentPct">Starting charge / fuel <b id="pctVal">80%</b></label><input id="currentPct" type="range" min="5" max="100" value="80">
-    <label for="reservePct">Arrival reserve <b id="reserveVal">10%</b></label><input id="reservePct" type="range" min="0" max="30" value="10">
-    <label for="avgSpeed">Average speed <b id="speedVal">90 km/h</b></label><input id="avgSpeed" type="range" min="40" max="130" value="90">
-    <div class="field" style="margin-top:12px;align-items:center;justify-content:space-between">
-      <label style="margin:0;gap:8px;justify-content:flex-start"><input id="acOn" type="checkbox" checked> AC on</label>
-      <label style="margin:0;gap:8px">Load kg <input id="payloadKg" type="number" inputmode="numeric" min="0" max="800" value="150" style="width:90px"></label>
+
+    <div class="sec">
+      <label for="carDropdownBtn">Vehicle</label>
+      <div id="carDropdownWrapper">
+        <button id="carDropdownBtn" type="button">
+          <span id="carDropdownLabel">Select vehicle</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <div id="carDropdownMenu" class="hidden">
+          <div id="carMenuHead">
+            <input id="carSearchInput" type="search" placeholder="Search brand or model" autocomplete="off">
+            <button id="carMenuClose" class="ghost" type="button">Close</button>
+          </div>
+          <ul id="carOptionsList"></ul>
+        </div>
+        <input type="hidden" id="carSelect" value="EV01">
+      </div>
+
+      <label for="sourceCity">From</label>
+      <div class="field">
+        <input id="sourceCity" type="text" autocomplete="off" placeholder="Start city or place">
+        <button id="pickStartMapBtn" class="ghost" type="button" aria-label="Pick start on map">📍</button>
+        <ul id="sourceSuggestions" class="sugg hidden"></ul>
+      </div>
+
+      <label for="destCity">To</label>
+      <div class="field">
+        <input id="destCity" type="text" autocomplete="off" placeholder="Destination">
+        <button id="pickDestMapBtn" class="ghost" type="button" aria-label="Pick destination on map">📍</button>
+        <ul id="destSuggestions" class="sugg hidden"></ul>
+      </div>
+
+      <label for="currentPct">Starting charge / fuel <b id="pctVal">80%</b></label>
+      <input id="currentPct" type="range" min="5" max="100" value="80">
+
+      <label for="reservePct">Arrival reserve <b id="reserveVal">10%</b></label>
+      <input id="reservePct" type="range" min="0" max="30" value="10">
+
+      <label for="avgSpeed">Average speed <b id="speedVal">90 km/h</b></label>
+      <input id="avgSpeed" type="range" min="40" max="130" value="90">
+
+      <div class="row-inline">
+        <label class="inline-check">
+          <input id="acOn" type="checkbox" checked> AC on
+        </label>
+        <label class="inline-num">
+          Load kg <input id="payloadKg" type="number" min="0" max="800" value="150">
+        </label>
+      </div>
+
+      <button id="planBtn" class="btn" type="button">Calculate TruRange &amp; Route</button>
+      <div id="errorBox" class="hidden" role="alert"></div>
+      <div id="gpsStatus" role="status"></div>
     </div>
-    <button id="planBtn" class="btn" type="button">Plan trip</button>
-    <div id="errorBox" class="hidden" role="alert"></div>
-    <div id="gpsStatus" role="status"></div>
-  </div>
-</aside>
 
-<div id="topActions">
-  <button id="toggleCockpitBtn" class="pill" type="button">Cockpit Mode</button>
-  <button id="reportIncidentBtn" class="pill alert" type="button">Report Incident</button>
-</div>
+    <div id="route-options-panel" class="hidden">
+      <div class="sub-head">Route options <span id="route-options-count">0 options</span></div>
+      <div id="route-options-bar"></div>
+    </div>
 
-<div id="route-options-panel" class="hidden"><span id="route-options-count">0 routes</span><div id="route-options-bar"></div></div>
+    <div id="resultsPanel" class="hidden">
+      <div class="kpis">
+        <div class="kpi"><span class="lbl">Distance</span><b id="resDist">--</b></div>
+        <div class="kpi"><span class="lbl">Drive time</span><b id="resTime">--</b></div>
+        <div class="kpi"><span class="lbl">Range band</span><b id="resBand">--</b></div>
+        <div class="kpi"><span class="lbl">Expected arrival</span><b id="resExpected">--</b></div>
+      </div>
 
-<section id="resultsPanel" class="card hidden" aria-label="Trip results">
-  <div class="kpis">
-    <div class="kpi"><span class="lbl">Distance</span><b id="resDist">--</b></div>
-    <div class="kpi"><span class="lbl">Drive time</span><b id="resTime">--</b></div>
-    <div class="kpi"><span class="lbl">Range band</span><b id="resBand">--</b></div>
-    <div class="kpi"><span class="lbl">Expected arrival</span><b id="resExpected">--</b></div>
-  </div>
-  <div class="chips"><span class="chip">Stops <b id="resStops">--</b></span><span class="chip">Stop time <b id="resStopTime">--</b></span><span class="chip">Temp <b id="resTemp">--</b></span>
-    <button id="toggleArrowBtn" class="pill" type="button" style="height:36px;min-height:36px">Route arrows</button></div>
-  <div id="impactBox"></div>
-  <div id="pitstopsContainer"></div>
-  <div class="fb"><div><label for="fbActualKm" style="margin-top:0">Actual km driven</label><input id="fbActualKm" type="number" inputmode="decimal"></div>
-    <div><label for="fbEndPct" style="margin-top:0">Ended with %</label><input id="fbEndPct" type="number" inputmode="decimal"></div>
-    <button id="fbSubmitBtn" class="btn" type="button">Send feedback</button><div id="fbStatus"></div></div>
-</section>
+      <div class="chips">
+        <span class="chip">Stops <b id="resStops">--</b></span>
+        <span class="chip">Stop time <b id="resStopTime">--</b></span>
+        <span class="chip">Temp <b id="resTemp">--</b></span>
+        <button id="toggleArrowBtn" class="pill" type="button">Play Arrow</button>
+      </div>
 
-<aside id="pitstopDrawer" class="card hidden" aria-label="Pitstop details">
-  <button id="closePitstopDrawerBtn" class="ghost" type="button" aria-label="Close">✕</button>
-  <span id="drawerStopBadge"></span><h2 id="drawerStationName"></h2><div id="drawerStationMeta"></div>
-  <ul id="drawerAltsList"></ul>
-  <div class="acts"><a id="drawerMapsLink" href="#" target="_blank" rel="noopener">Open in Maps</a><button id="drawerFocusMapBtn" type="button">Show on map</button></div>
-</aside>
+      <div id="impactBox"></div>
+      <div id="pitstopsContainer"></div>
 
-<section id="cockpitHud" class="card hidden" aria-label="Cockpit HUD">
-  <div id="cockpitRouteTitle"></div>
-  <div class="kpi"><span class="lbl">Cost</span><b id="cockpitCost">--</b></div>
-  <div class="kpi"><span class="lbl">Reserve</span><b id="cockpitReserve">--</b></div>
-  <div class="kpi"><span class="lbl">Range band</span><b id="cockpitRangeBand">--</b></div>
-  <div class="kpi"><span class="lbl">Expected arrival</span><b id="cockpitExpected">--</b></div>
-  <div class="kpi" style="grid-column:span 2"><span class="lbl">Next stop</span><b id="cockpitNextStop">--</b><span id="cockpitNextStopMeta" class="sub"></span></div>
-  <div class="kpi"><span class="lbl">Temp</span><b id="cockpitTemp">--</b></div>
-  <div id="cockpitGps"></div>
-</section>
-<button id="recenterGpsBtn" type="button" aria-label="Recenter on my location">◎</button>
+      <div class="fb">
+        <div>
+          <label for="fbOdoStart">Odometer Start (km)</label>
+          <input id="fbOdoStart" type="number" placeholder="e.g. 5000">
+        </div>
+        <div>
+          <label for="fbOdoEnd">Odometer End (km)</label>
+          <input id="fbOdoEnd" type="number" placeholder="e.g. 5036">
+        </div>
+        <div>
+          <label for="fbActualKm">Actual km driven</label>
+          <input id="fbActualKm" type="number" placeholder="Auto or manual">
+        </div>
+        <div>
+          <label for="fbEndPct" id="fbEndLabel">Ended with %</label>
+          <input id="fbEndPct" type="number" placeholder="e.g. 68">
+        </div>
+        <div>
+          <label for="fbFuelCost">Fuel / Energy (₹)</label>
+          <input id="fbFuelCost" type="number" placeholder="e.g. 240">
+        </div>
+        <div>
+          <label for="fbTollCost">Toll Paid (₹)</label>
+          <input id="fbTollCost" type="number" placeholder="e.g. 39">
+        </div>
+        <button id="fbSubmitBtn" class="btn" type="button">Send feedback</button>
+        <div id="fbStatus"></div>
+      </div>
+    </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-window.TRURANGE_API='https://dk76-76--trurange-api-fastapi-app.us-east.modal.run';
-(()=>{
-const $=id=>document.getElementById(id),B=document.body,R=document.documentElement;
-const fix=()=>setTimeout(()=>window.map&&map.invalidateSize&&map.invalidateSize(),280);
-// collapsible planner
-$('sidebarToggle').onclick=e=>{const c=$('planner').classList.toggle('collapsed');B.classList.toggle('pc',c);e.currentTarget.textContent=c?'›':'‹';e.currentTarget.setAttribute('aria-expanded',!c);fix()};
-// default vehicle
-const sel=$('carSelect');
-function pick(){if(sel.dataset.set)return;const o=[...sel.options].find(o=>/venue/i.test(o.text)&&/diesel/i.test(o.text)&&/\bMT\b/i.test(o.text));
- if(o){sel.dataset.set=1;sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));const l=$('carDropdownLabel');if(/select|choose/i.test(l.textContent))l.textContent=o.text}}
-new MutationObserver(pick).observe(sel,{childList:true});pick();
-// raw coordinates -> "Destination Pin"
-const C=/-?\d+\.\d{3,},\s*-?\d+\.\d{3,}/,CG=new RegExp(C,'g');
-function scrub(n){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode())if(C.test(t.nodeValue))t.nodeValue=t.nodeValue.replace(CG,'Destination Pin')}
-['resultsPanel','cockpitRouteTitle','impactBox','drawerStationMeta'].forEach(id=>new MutationObserver(()=>scrub($(id))).observe($(id),{childList:true,subtree:true,characterData:true}));
-// wake lock for cockpit
-let wl;async function wake(on){try{if(on&&'wakeLock' in navigator)wl=await navigator.wakeLock.request('screen');else if(wl){await wl.release();wl=null}}catch(e){}}
-// keep ◎ above any docked surface
-const over=['resultsPanel','pitstopDrawer','cockpitHud'].map($);
-function fab(){let top=innerHeight;over.forEach(e=>{if(!e.classList.contains('hidden')){const r=e.getBoundingClientRect();if(r.height)top=Math.min(top,r.top)}});R.style.setProperty('--fab-b',Math.max(16,innerHeight-top+12)+'px')}
-const hud=$('cockpitHud');
-function state(){const on=!hud.classList.contains('hidden');if(B.classList.contains('cockpit')!==on){B.classList.toggle('cockpit',on);wake(on);fix()}setTimeout(fab,300);fab()}
-const ro=new ResizeObserver(fab);
-over.forEach(e=>{ro.observe(e);new MutationObserver(state).observe(e,{attributes:true,attributeFilter:['class']})});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&B.classList.contains('cockpit'))wake(true)});
-['resize','orientationchange'].forEach(e=>addEventListener(e,()=>{fab();fix()}));
-$('planBtn').addEventListener('click',fix);
-fab();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-})();
-</script>
-<script src="app.js"></script>
-</body></html>
+    <section id="cockpitHud" class="hidden" aria-label="Drive Mode HUD">
+      <div id="cockpitRouteTitle"></div>
+      <div class="kpi"><span class="lbl">Cost</span><b id="cockpitCost">--</b></div>
+      <div class="kpi"><span class="lbl">Reserve</span><b id="cockpitReserve">--</b></div>
+      <div class="kpi"><span class="lbl">Range band</span><b id="cockpitRangeBand">--</b></div>
+      <div class="kpi"><span class="lbl">Expected arrival</span><b id="cockpitExpected">--</b></div>
+      <div class="kpi" style="grid-column:span 2">
+        <span class="lbl">Next stop</span>
+        <b id="cockpitNextStop">--</b>
+        <span id="cockpitNextStopMeta" class="sub"></span>
+      </div>
+      <div class="kpi"><span class="lbl">Temp</span><b id="cockpitTemp">--</b></div>
+      <div id="cockpitGps"></div>
+    </section>
+  </aside>
+
+  <!-- Pitstop Details Drawer -->
+  <aside id="pitstopDrawer" class="card hidden" aria-label="Pitstop details">
+    <button id="closePitstopDrawerBtn" class="ghost" type="button" aria-label="Close">✕</button>
+    <span id="drawerStopBadge"></span>
+    <h2 id="drawerStationName"></h2>
+    <div id="drawerStationMeta"></div>
+    <ul id="drawerAltsList"></ul>
+    <div class="acts">
+      <a id="drawerMapsLink" href="#" target="_blank" rel="noopener">Open in Maps</a>
+      <button id="drawerFocusMapBtn" type="button">Show on map</button>
+    </div>
+  </aside>
+
+  <button id="recenterGpsBtn" type="button" aria-label="Recenter on my location">◎</button>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    window.TRURANGE_API = 'https://dk76-76--trurange-api-fastapi-app.us-east.modal.run';
+    document.getElementById('carMenuClose')?.addEventListener('click', () => {
+      document.getElementById('carDropdownBtn')?.click();
+    });
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>
