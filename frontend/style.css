@@ -828,3 +828,64 @@ body.mob #carOptionsList { flex: 1; max-height: none; }
 .text-left { text-align: left; }
 .items-center { align-items: center; }
 .justify-between { justify-content: space-between; }
+.coming-soon-grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.coming-soon-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--line2);
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.coming-soon-card strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.coming-soon-card span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Keep mobile sheet inputs clear of floating map buttons when expanded */
+body.mob #sheet[data-snap="1"] ~ #recenterGpsBtn,
+body.mob #sheet[data-snap="1"] ~ #gmRightLayers {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Floating Cancel Banner for Map Pick / Report Incident mode */
+#mapActionBanner {
+  position: fixed;
+  top: calc(14px + var(--sat));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px 9px 18px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--sh2);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+#mapActionBanner.hidden { display: none !important; }
+#mapActionCancelBtn {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}

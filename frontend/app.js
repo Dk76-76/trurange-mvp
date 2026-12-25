@@ -1643,3 +1643,91 @@ loadCars();
 syncRouteIncidents();
 window.addEventListener("load", startLiveLocation);
 window.addEventListener("beforeunload", stopLiveLocation);
+// === 4 Quick-Win Upgrades: Wake Lock + Cancel Banner + Short Toll Fix + Ghat Threshold ===
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // 1. Floating Cancel Banner for Map Pick & Report Incident
+  function ensureActionBanner() {
+    let banner = $("mapActionBanner");
+    if (banner) return banner;
+    banner = document.createElement("div");
+    banner.id = "mapActionBanner";
+    banner.className = "hidden";
+    banner.innerHTML = `<span id="mapActionText">Tap on map</span><button id="mapActionCancelBtn" type="button">Cancel</button>`;
+    document.body.appendChild(banner);
+    banner.querySelector("#mapActionCancelBtn")?.addEventListener("click", () => {
+      if (typeof mapPickTarget !== "undefined") mapPickTarget = null;
+      if (typeof incidentMode !== "undefined") incidentMode = false;
+      if (window.map) window.map.getContainer().style.cursor = "";
+      banner.classList.add("hidden");
+    });
+    return banner;
+  }
+
+  function showActionBanner(msg) {
+    const banner = ensureActionBanner();
+    const txt = banner.querySelector("#mapActionText");
+    if (txt) txt.textContent = msg;
+    banner.classList.remove("hidden");
+  }
+
+  function hideActionBanner() {
+    $("mapActionBanner")?.classList.add("hidden");
+  }
+
+  $("pickStartMapBtn")?.addEventListener("click", () => showActionBanner("Tap map to set Start location"));
+  $("pickDestMapBtn")?.addEventListener("click", () => showActionBanner("Tap map to set Destination"));
+  $("reportIncidentBtn")?.addEventListener("click", () => {
+    setTimeout(() => {
+      if (typeof incidentMode !== "undefined" && incidentMode) {
+        showActionBanner("Tap map to report hazard / roadblock");
+      } else {
+        hideActionBanner();
+      }
+    }, 0);
+  });
+  window.map?.on("click", hideActionBanner);
+
+  // 2. Ghat / Elevation threshold (only show for real climbs >= 150m or steep warning)
+  window.formatElevationBadge = function (tripData) {
+    const elev = tripData?.elevation_analysis;
+    if (!elev || !elev.available) return "";
+    const gainM = Number(elev.elevation_gain_m || 0);
+    if (!elev.steep_climb_warning && gainM < 150) return "";
+    const warn = elev.steep_climb_warning
+      ? ` <span class="text-amber-400 font-bold">⚠ Steep Ghat (+${escapeHtml(elev.recommended_extra_reserve_pct || 7)}% reserve)</span>`
+      : "";
+    return `<span>Ghat/Elev: <b>${escapeHtml(elev.impact_km)} km</b> (+${escapeHtml(gainM)}m)</span>${warn}`;
+  };
+
+  // 3. Toll calculation fix for short / local routes (< 15 km & 0% expressway)
+  const origSyncCost = window.syncRouteCostSummary;
+  if (typeof origSyncCost === "function") {
+    window.syncRouteCostSummary = function (selected, tripData) {
+      origSyncCost(selected, tripData);
+      const distKm = Number(selected?.distance_km ?? tripData?.route?.distance_km ?? 0);
+      const expPct = Number(selected?.expressway_pct ?? tripData?.route?.expressway_pct ?? 0);
+      if (distKm < 15 && expPct === 0) {
+        const box = $("impactBox");
+        if (box) {
+          box.innerHTML = box.innerHTML.replace(
+            /<span>Toll:\s*<b>₹[^<]*<\/b><\/span>/i,
+            `<span>Toll: <b>₹0 (Local)</b></span>`
+          );
+        }
+      }
+    };
+  }
+
+  // 4. Screen Wake Lock auto-reacquire on tab return while in Cockpit mode
+  document.addEventListener("visibilitychange", () => {
+    if (
+      document.visibilityState === "visible" &&
+      document.body.classList.contains("cockpit-nav") &&
+      typeof setNavWakeLock === "function"
+    ) {
+      setNavWakeLock(true);
+    }
+  });
+})();
