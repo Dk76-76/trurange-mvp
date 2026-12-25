@@ -1320,6 +1320,49 @@ function enterFullscreenNav() {
   setTimeout(() => map?.invalidateSize(), 200);
 }
 
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const origEnter = window.enterFullscreenNav;
+
+  window.enterFullscreenNav = function enterFullscreenNavClean() {
+    document.body.classList.remove("cockpit");
+    document.getElementById("cockpitHud")?.classList.add("hidden");
+    document.getElementById("pitstopDrawer")?.classList.add("hidden");
+
+    if (typeof origEnter === "function") {
+      origEnter();
+    } else {
+      navFollowMode = true;
+      document.body.classList.add("cockpit-nav");
+      document.getElementById("navHud")?.classList.remove("hidden");
+    }
+
+    const plannedDist = Number(
+      currentRouteOptions[activeRouteIndex]?.distance_km ??
+      latestTripData?.route?.distance_km ??
+      0
+    );
+    const plannedHrs = Number(
+      currentRouteOptions[activeRouteIndex]?.duration_hrs ??
+      latestTripData?.route?.total_duration_with_stops_hrs ??
+      latestTripData?.route?.driving_duration_hrs ??
+      0
+    );
+    const speed = lastGpsPoint && isUserDriving ? 0 : 0;
+    const remKm = lastGpsPoint && typeof computeRemainingDistanceKm === "function"
+      ? computeRemainingDistanceKm(lastGpsPoint.lat, lastGpsPoint.lon)
+      : plannedDist;
+
+    if (typeof syncNavHud === "function") {
+      syncNavHud(speed, remKm && remKm > 0.2 ? remKm : plannedDist);
+    }
+    if (!plannedHrs && latestTripData?.route?.distance_km) {
+      $("navDistLeft").textContent = Number(latestTripData.route.distance_km).toFixed(1);
+    }
+    setTimeout(() => window.map?.invalidateSize(), 180);
+  };
+})();
+
 function exitFullscreenNav() {
   navFollowMode = false;
   document.body.classList.remove("cockpit-nav");
