@@ -335,22 +335,33 @@ function startLiveLocation() {
     (pos) => {
       const { latitude: lat, longitude: lon, speed, heading, accuracy } = pos.coords;
       const now = pos.timestamp || Date.now();
+let smoothedSpeedKmh = 0;
 
-      let speedKmh = 0;
-      let calculatedHeading = null;
+// Inside watchPosition callback:
+const acc = typeof accuracy === "number" && accuracy > 0 ? accuracy : 999;
+let rawSpeedKmh = 0;
 
-      if (typeof speed === "number" && !Number.isNaN(speed) && speed >= 0) {
-        speedKmh = speed * 3.6;
-      } else if (lastGpsPoint) {
-        const distM = distanceMeters(lastGpsPoint.lat, lastGpsPoint.lon, lat, lon);
-        const dtSec = Math.max((now - lastGpsPoint.time) / 1000, 1);
-        if (distM > 3) {
-          speedKmh = (distM / dtSec) * 3.6;
-          calculatedHeading = bearingDeg(lastGpsPoint.lat, lastGpsPoint.lon, lat, lon);
-        }
-      }
+if (typeof speed === "number" && !Number.isNaN(speed) && speed >= 0) {
+  rawSpeedKmh = speed * 3.6;
+} else if (lastGpsPoint && acc <= 150) {
+  const distM = distanceMeters(lastGpsPoint.lat, lastGpsPoint.lon, lat, lon);
+  const dtSec = (now - lastGpsPoint.time) / 1000;
+  if (dtSec >= 1.5 && distM >= 8) {
+    const calcKmh = (distM / dtSec) * 3.6;
+    if (calcKmh <= 220) rawSpeedKmh = calcKmh;
+  }
+}
 
-      isUserDriving = speedKmh > 5;
+if (rawSpeedKmh < 4 || acc > 500) {
+  rawSpeedKmh = 0;
+}
+
+smoothedSpeedKmh = rawSpeedKmh === 0
+  ? 0
+  : Number((smoothedSpeedKmh * 0.65 + rawSpeedKmh * 0.35).toFixed(1));
+
+const speedKmh = smoothedSpeedKmh;
+isUserDriving = speedKmh > 5;
       const angle =
         typeof heading === "number" && !Number.isNaN(heading)
           ? heading
