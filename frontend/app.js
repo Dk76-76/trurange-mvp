@@ -1085,7 +1085,13 @@ function syncRouteCostSummary(selected, tripData) {
   const baseCost = tripData?.cost_summary;
   const baseDist = Number(tripData?.route?.distance_km || 0);
   const impactBox = $("impactBox");
-  if (!baseCost || !baseDist || !selected || !impactBox || !tripData?.range_analysis?.impact_breakdown_km) {
+  if (
+    !baseCost ||
+    !baseDist ||
+    !selected ||
+    !impactBox ||
+    !tripData?.range_analysis?.impact_breakdown_km
+  ) {
     return;
   }
 
@@ -1094,11 +1100,21 @@ function syncRouteCostSummary(selected, tripData) {
   const selExp = Number(selected.expressway_pct ?? baseExp);
   const expRatio = baseExp > 0 ? selExp / baseExp : 1;
 
-  const energyEst = Math.round(Number(baseCost.energy_or_fuel_inr || 0) * distRatio);
+  const rawFuel =
+    baseCost.energy_or_fuel_inr ??
+    baseCost.fuel_cost_inr ??
+    baseCost.energy_cost_inr ??
+    0;
+  const energyEst = Math.round(Number(rawFuel || 0) * distRatio);
+
   const isLocalShort = Number(selected.distance_km || 0) < 15 && selExp === 0;
   const tollEst = isLocalShort
     ? 0
-    : Math.round(Number(baseCost.estimated_toll_inr || 0) * distRatio * Math.max(0.4, Math.min(1.6, expRatio)));
+    : Math.round(
+        Number(baseCost.estimated_toll_inr || 0) *
+          distRatio *
+          Math.max(0.4, Math.min(1.6, expRatio))
+      );
   const totalEst = energyEst + tollEst;
 
   const imp = tripData.range_analysis.impact_breakdown_km;
@@ -1625,13 +1641,34 @@ function computeRemainingDistanceKm(userLat, userLon) {
 
 function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
   const remKm = computeRemainingDistanceKm(userLat, userLon);
+
   if (latestTripData && typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.05) {
     const roundedKm = remKm.toFixed(1);
-    const speed = Math.max(5, Number(liveSpeedKmh || (isUserDriving ? $("avgSpeed")?.value : 5) || 5));
-    const remMin = Math.max(1, Math.round((remKm / speed) * 60));
-    if ($("resDist")) $("resDist").innerText = `${roundedKm} km left`;
-    if ($("resTime")) $("resTime").innerText = `${remMin} min left`;
+    if ($("resDist")) $("resDist").innerText = `${roundedKm} km`;
+
+    if ($("resTime")) {
+      const selectedOpt = currentRouteOptions[activeRouteIndex];
+      const baseDist = Number(selectedOpt?.distance_km ?? latestTripData?.route?.distance_km ?? 0);
+      const baseHrs = Number(
+        selectedOpt?.duration_hrs ??
+          latestTripData?.route?.total_duration_with_stops_hrs ??
+          latestTripData?.route?.driving_duration_hrs ??
+          0
+      );
+
+      if (baseDist > 0 && baseHrs > 0) {
+        const scaledHrs = (remKm / baseDist) * baseHrs;
+        $("resTime").innerText = formatDurationClean(scaledHrs);
+      } else {
+        const speedForEta =
+          Number.isFinite(liveSpeedKmh) && liveSpeedKmh >= 15
+            ? liveSpeedKmh
+            : Math.max(35, Number($("avgSpeed")?.value || 65));
+        $("resTime").innerText = formatDurationClean(remKm / speedForEta);
+      }
+    }
   }
+
   checkLiveGhatTransition(userLat, userLon);
   syncNavHud(liveSpeedKmh, remKm);
 
@@ -1639,67 +1676,6 @@ function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
     map.panTo([userLat, userLon], { animate: true, duration: 0.45 });
   }
 }
-
-// Feedback submit
-$("fbSubmitBtn")?.addEventListener("click", async () => {
-  const statusEl = $("fbStatus");
-  const btn = $("fbSubmitBtn");
-  const odoStart = parseFloat($("fbOdoStart")?.value);
-  const odoEnd = parseFloat($("fbOdoEnd")?.value);
-  const manualKm = parseFloat($("fbActualKm")?.value);
-  const endPct = parseFloat($("fbEndPct")?.value);
-  const fuelCost = parseFloat($("fbFuelCost")?.value || 0);
-  const tollCost = parseFloat($("fbTollCost")?.value || 0);
-
-  const hasOdo = !isNaN(odoStart) && !isNaN(odoEnd) && odoEnd > odoStart;
-  const actualKm =
-    !isNaN(manualKm) && manualKm > 0
-      ? manualKm
-      : hasOdo
-      ? Number((odoEnd - odoStart).toFixed(2))
-      : null;
-
-  if (!lastTripContext || !actualKm || isNaN(endPct)) {
-    if (statusEl) statusEl.innerText = "Plan a trip and enter valid odometer / end values.";
-    return;
-  }
-
-  if (btn) btn.disabled = true;
-  try {
-    const res = await fetch(`${API_BASE}/feedback`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...lastTripContext,
-        actual_distance_km: actualKm,
-        end_pct: endPct,
-        fuel_cost_inr: fuelCost,
-        toll_cost_inr: tollCost,
-      }),
-    });
-    if (statusEl) statusEl.innerText = res.ok ? "Saved!" : "Saved locally.";
-  } catch {
-    if (statusEl) statusEl.innerText = "Saved locally.";
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-});
-
-// Incidents with Resolve / Remove
-window.trurangeResolveIncident = function (lat, lon) {
-  try {
-    const cached = JSON.parse(localStorage.getItem(INCIDENTS_CACHE_KEY) || "[]");
-    const next = cached.filter(
-      (x) =>
-        !(
-          Math.abs(Number(x.lat) - Number(lat)) < 0.0002 &&
-          Math.abs(Number(x.lon) - Number(lon)) < 0.0002
-        )
-    );
-    localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(next));
-  } catch {}
-  syncRouteIncidents();
-};
 
 function renderIncidentPin(inc) {
   const meta = INCIDENT_META[inc.type] || INCIDENT_META.hazard;
