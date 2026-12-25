@@ -876,3 +876,29 @@ body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
   .nav-speed-pill { min-width: 52px; height: 52px; }
   .nav-speed-pill b { font-size: 17px; }
 }
+/* Clean Cockpit Bottom Bar (no recenter button, no ETA overlap) */
+#navHud .nav-btn-circle {
+  display: none !important;
+}
+
+#navHud .nav-bottom-bar {
+  gap: 12px;
+  padding: 10px 14px;
+  flex-wrap: nowrap;
+}
+
+#navHud .nav-stats {
+  gap: 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: space-around;
+}
+
+#navHud .nav-stat {
+  white-space: nowrap;
+}
+
+#navHud .nav-stat strong {
+  font-size: 15px;
+  line-height: 1.15;
+}
