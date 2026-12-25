@@ -1101,11 +1101,11 @@ function syncRouteCostSummary(selected, tripData) {
   const expRatio = baseExp > 0 ? selExp / baseExp : 1;
 
   const rawFuel =
-    baseCost.energy_or_fuel_inr ??
-    baseCost.fuel_cost_inr ??
-    baseCost.energy_cost_inr ??
-    0;
-  const energyEst = Math.round(Number(rawFuel || 0) * distRatio);
+  baseCost.energy_or_fuel_inr ??
+  baseCost.fuel_cost_inr ??
+  baseCost.energy_cost_inr ??
+  0;
+const energyEst = Math.round(Number(rawFuel || 0) * distRatio);
 
   const isLocalShort = Number(selected.distance_km || 0) < 15 && selExp === 0;
   const tollEst = isLocalShort
