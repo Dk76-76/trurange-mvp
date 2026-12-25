@@ -1383,3 +1383,161 @@ updateLiveTripProgress = function (userLat, userLon, liveSpeedKmh) {
     map.panTo([userLat, userLon], { animate: true, duration: 0.45 });
   }
 };
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  function formatDurationClean(hours) {
+    const h = Number(hours);
+    if (!Number.isFinite(h) || h <= 0) return "--";
+    const totalMin = Math.round(h * 60);
+    if (totalMin < 60) return `${totalMin} min`;
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    return mins ? `${hrs}h ${mins}m` : `${hrs}h`;
+  }
+
+  function formatRoadBadge(opt, fallbackRoute) {
+    const exp = Number(opt?.expressway_pct ?? fallbackRoute?.expressway_pct ?? 0);
+    if (exp >= 25) return { label: "Expressway Route", tag: `${Math.round(exp)}% Exp` };
+    return { label: "National / State Highway", tag: "NH / SH" };
+  }
+
+  function cleanPlaceLabel(val, fallback = "Destination") {
+    const s = String(val || "").trim();
+    if (!s || /^-?\d+\.\d{3,},\s*-?\d+\.\d{3,}$/.test(s)) return fallback;
+    return s;
+  }
+
+  // 1. Add Start Navigation button inside resultsPanel once
+  function ensureStartNavButton() {
+    const panel = $("resultsPanel");
+    if (!panel || $("startNavBtn")) return;
+    const btn = document.createElement("button");
+    btn.id = "startNavBtn";
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = "Start Navigation";
+    btn.addEventListener("click", () => {
+      if (typeof enterFullscreenNav === "function") enterFullscreenNav();
+    });
+    const openReview = $("openReviewBtn");
+    if (openReview && openReview.parentElement === panel) {
+      panel.insertBefore(btn, openReview);
+    } else {
+      panel.prepend(btn);
+    }
+  }
+
+  // 2. Fix Cockpit Exit so only ONE state remains (no double Exit Cockpit + HUD inside sidebar)
+  window.exitFullscreenNav = function exitFullscreenNavFixed() {
+    navFollowMode = false;
+    isCockpitMode = false;
+    document.body.classList.remove("cockpit-nav", "cockpit");
+    $("navHud")?.classList.add("hidden");
+    $("cockpitHud")?.classList.add("hidden");
+    const toggleBtn = $("toggleCockpitBtn");
+    if (toggleBtn) toggleBtn.textContent = "Cockpit";
+    if (latestTripData) {
+      $("resultsPanel")?.classList.remove("hidden");
+      const opts = $("route-options-panel");
+      if (opts && currentRouteOptions.length > 0) opts.style.display = "block";
+    }
+    if (typeof setNavWakeLock === "function") setNavWakeLock(false);
+    setTimeout(() => window.map?.invalidateSize(), 200);
+  };
+
+  $("navExitBtn")?.addEventListener("click", (e) => {
+    e.stopImmediatePropagation();
+    window.exitFullscreenNav();
+  });
+
+  // 3. Fix HUD values: planned km/time fallback when GPS has no route projection, and clean road/stop banner
+  window.syncNavHud = function syncNavHudFixed(speedKmh, remKm) {
+    const hud = $("navHud");
+    if (!hud || hud.classList.contains("hidden")) return;
+
+    const plannedDist = Number(
+      currentRouteOptions[activeRouteIndex]?.distance_km ??
+      latestTripData?.route?.distance_km ??
+      0
+    );
+    const plannedHrs = Number(
+      currentRouteOptions[activeRouteIndex]?.duration_hrs ??
+      latestTripData?.route?.total_duration_with_stops_hrs ??
+      latestTripData?.route?.driving_duration_hrs ??
+      0
+    );
+
+    const sp = Math.max(0, Math.round(Number(speedKmh || 0)));
+    const hasValidRem = typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.2;
+    const kmLeft = hasValidRem ? remKm : plannedDist;
+
+    const minsLeft = hasValidRem
+      ? Math.round((kmLeft / Math.max(35, sp > 12 ? sp : Number($("avgSpeed")?.value || 65))) * 60)
+      : Math.max(1, Math.round(plannedHrs * 60));
+
+    const durationLabel = minsLeft >= 60
+      ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m`
+      : `${minsLeft} min`;
+
+    const arrivalClock = new Date(Date.now() + minsLeft * 60000).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    if ($("navSpeedVal")) $("navSpeedVal").textContent = sp;
+    if ($("navDistLeft")) $("navDistLeft").textContent = kmLeft > 0 ? kmLeft.toFixed(1) : "--";
+    if ($("navTimeLeft")) $("navTimeLeft").textContent = durationLabel;
+    if ($("navEtaVal")) $("navEtaVal").textContent = arrivalClock;
+
+    const stop = latestTripData?.pitstop_plan?.stops?.[0];
+    const destLabel = cleanPlaceLabel(
+      $("destCity")?.value || latestTripData?.route?.destination,
+      "Destination"
+    );
+    const roadInfo = formatRoadBadge(currentRouteOptions[activeRouteIndex], latestTripData?.route);
+
+    if ($("navNextTitle")) {
+      $("navNextTitle").textContent = stop
+        ? `${stop.primary_station?.name || `Stop ${stop.stop_number}`} · ${stop.at_km} km`
+        : `${roadInfo.label} → ${destLabel}`;
+    }
+    if ($("navNextSub")) {
+      $("navNextSub").textContent = stop
+        ? `Refill ~${stop.estimated_stop_min} min · Trip time ${durationLabel}`
+        : `Trip time ${durationLabel} · ${roadInfo.tag}`;
+    }
+  };
+
+  // 4. Patch renderResults for clean time, road labels, Start button, and route cards
+  const origRenderResults = window.renderResults;
+  if (typeof origRenderResults === "function") {
+    window.renderResults = function patchedRenderResults(data) {
+      origRenderResults(data);
+      ensureStartNavButton();
+
+      const route = data?.route || {};
+      const timeEl = $("resTime");
+      if (timeEl) timeEl.innerText = formatDurationClean(route.total_duration_with_stops_hrs ?? route.driving_duration_hrs);
+
+      const arrowBtn = $("toggleArrowBtn");
+      if (arrowBtn) arrowBtn.textContent = "Preview Route";
+
+      const bar = $("route-options-bar");
+      if (bar && Array.isArray(currentRouteOptions)) {
+        bar.querySelectorAll(".route-opt-btn").forEach((btn, i) => {
+          const opt = currentRouteOptions[i];
+          const info = formatRoadBadge(opt, route);
+          const titleSpan = btn.querySelector(".route-opt-title span:first-child");
+          const badgeSpan = btn.querySelector(".route-opt-badge");
+          const metaDiv = btn.querySelector(".route-opt-meta");
+          if (titleSpan) titleSpan.textContent = info.label;
+          if (badgeSpan) badgeSpan.textContent = info.tag;
+          if (metaDiv && opt) {
+            metaDiv.innerHTML = `<span>${opt.distance_km} km</span><span>•</span><span>${formatDurationClean(opt.duration_hrs)}</span>`;
+          }
+        });
+      }
+    };
+  }
+})();
