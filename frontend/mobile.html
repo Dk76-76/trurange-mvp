@@ -10,6 +10,43 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
+<!-- Full-Screen Minimal Navigation HUD (Landscape + Portrait) -->
+  <div id="navHud" class="hidden" aria-label="Live Navigation HUD">
+    <div class="nav-top-banner">
+      <div class="nav-turn-icon">↑</div>
+      <div class="nav-top-text">
+        <strong id="navNextTitle">Continue on route</strong>
+        <span id="navNextSub">Direct drive</span>
+      </div>
+    </div>
+
+    <div class="nav-bottom-bar">
+      <div class="nav-speed-pill">
+        <b id="navSpeedVal">0</b>
+        <small>km/h</small>
+      </div>
+
+      <div class="nav-stats">
+        <div class="nav-stat">
+          <strong id="navTimeLeft">--</strong>
+          <span>Time left</span>
+        </div>
+        <div class="nav-stat">
+          <strong id="navDistLeft">--</strong>
+          <span>km left</span>
+        </div>
+        <div class="nav-stat">
+          <strong id="navEtaVal">--</strong>
+          <span>ETA</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button id="navRecenterBtn" class="nav-btn-circle" type="button" aria-label="Follow arrow">◎</button>
+        <button id="navExitBtn" class="nav-btn-exit" type="button">Exit</button>
+      </div>
+    </div>
+  </div>
 <body class="mob">
   <div id="map"></div>
   <div id="topActions">

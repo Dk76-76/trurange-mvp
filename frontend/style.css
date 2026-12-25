@@ -720,3 +720,159 @@ body.mob #gmRightLayers {
 body.mob #recenterGpsBtn {
   border-color: var(--line2);
 }
+
+/* =========================================================
+   TruRange Cockpit Mode v2 (Google Maps / Mappls Inspired)
+   Full-screen map, auto-follow arrow, minimal 4-stat HUD
+   ========================================================= */
+body.cockpit-nav #gmRail,
+body.cockpit-nav #gmTopBar,
+body.cockpit-nav #webSidebar,
+body.cockpit-nav #sheet,
+body.cockpit-nav #gmRightLayers,
+body.cockpit-nav #topActions {
+  display: none !important;
+}
+
+#navHud {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(14px + var(--sat, 0px)) calc(14px + var(--sar, 0px)) calc(14px + var(--sab, 0px)) calc(14px + var(--sal, 0px));
+}
+
+#navHud.hidden {
+  display: none !important;
+}
+
+.nav-top-banner {
+  pointer-events: auto;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(460px, 92vw);
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: #0b1b33;
+  color: #ffffff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+body.pt-ev .nav-top-banner { background: #062c20; border-color: #10b981; }
+body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
+
+.nav-turn-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.nav-top-text strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.nav-top-text span {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.nav-bottom-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  border-radius: 22px;
+  background: rgba(11, 18, 32, 0.92);
+  backdrop-filter: blur(12px);
+  color: #ffffff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.nav-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  flex-wrap: nowrap;
+}
+
+.nav-stat strong {
+  display: block;
+  font: 700 22px/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-stat span {
+  font-size: 11px;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nav-speed-pill {
+  min-width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0b1220;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  flex: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.nav-speed-pill b { font-size: 20px; line-height: 1; }
+.nav-speed-pill small { font-size: 9px; font-weight: 700; color: #475569; }
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-btn-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.nav-btn-exit {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 0;
+  background: #ef4444;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* Landscape Dashboard Mode (Movie-style wide screen) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .nav-top-banner { padding: 8px 14px; }
+  .nav-bottom-bar { max-width: 640px; padding: 8px 14px; }
+  .nav-stat strong { font-size: 19px; }
+  .nav-speed-pill { min-width: 52px; height: 52px; }
+  .nav-speed-pill b { font-size: 17px; }
+}

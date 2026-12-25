@@ -1278,3 +1278,97 @@ document.addEventListener("click", (e) => {
     wrap.classList.remove("open");
   }
 });
+let navFollowMode = false;
+let navWakeLock = null;
+
+async function setNavWakeLock(on) {
+  try {
+    if (on && "wakeLock" in navigator) {
+      navWakeLock = await navigator.wakeLock.request("screen");
+    } else if (navWakeLock) {
+      await navWakeLock.release();
+      navWakeLock = null;
+    }
+  } catch {}
+}
+
+function enterFullscreenNav() {
+  navFollowMode = true;
+  applyPowertrainTheme();
+  document.body.classList.add("cockpit-nav");
+  document.getElementById("navHud")?.classList.remove("hidden");
+  setNavWakeLock(true);
+
+  if (lastGpsPoint && map) {
+    map.setView([lastGpsPoint.lat, lastGpsPoint.lon], 16, { animate: true });
+  } else if (routeLayer && map) {
+    const start = routeLayer.getLatLngs()?.[0];
+    if (start) map.setView(start, 15, { animate: true });
+  }
+  startLiveLocation();
+  setTimeout(() => map?.invalidateSize(), 200);
+}
+
+function exitFullscreenNav() {
+  navFollowMode = false;
+  document.body.classList.remove("cockpit-nav");
+  document.getElementById("navHud")?.classList.add("hidden");
+  setNavWakeLock(false);
+  setTimeout(() => map?.invalidateSize(), 200);
+}
+
+function syncNavHud(speedKmh, remKm) {
+  const hud = document.getElementById("navHud");
+  if (!hud || hud.classList.contains("hidden")) return;
+
+  const sp = Math.max(0, Math.round(Number(speedKmh || 0)));
+  const km = remKm != null ? Math.max(0, remKm) : Number(latestTripData?.route?.distance_km || 0);
+  const avgSpd = Math.max(25, sp > 10 ? sp : Number(document.getElementById("avgSpeed")?.value || 60));
+  const mins = Math.round((km / avgSpd) * 60);
+  const etaDate = new Date(Date.now() + mins * 60000);
+  const etaStr = etaDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  const elSpeed = document.getElementById("navSpeedVal");
+  const elDist = document.getElementById("navDistLeft");
+  const elTime = document.getElementById("navTimeLeft");
+  const elEta = document.getElementById("navEtaVal");
+  const elNext = document.getElementById("navNextTitle");
+  const elSub = document.getElementById("navNextSub");
+
+  if (elSpeed) elSpeed.textContent = sp;
+  if (elDist) elDist.textContent = km.toFixed(1);
+  if (elTime) elTime.textContent = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+  if (elEta) elEta.textContent = etaStr;
+
+  const stop = latestTripData?.pitstop_plan?.stops?.[0];
+  if (stop) {
+    if (elNext) elNext.textContent = stop.primary_station?.name || `Stop ${stop.stop_number}`;
+    if (elSub) elSub.textContent = `At ${stop.at_km} km · ~${stop.estimated_stop_min} min stop`;
+  } else {
+    if (elNext) elNext.textContent = latestTripData?.route?.destination || "Continue on route";
+    if (elSub) elSub.textContent = document.body.classList.contains("pt-ev") ? "Direct EV drive" : "Direct fuel drive";
+  }
+}
+
+document.getElementById("toggleCockpitBtn")?.addEventListener("click", () => {
+  enterFullscreenNav();
+});
+document.getElementById("navExitBtn")?.addEventListener("click", exitFullscreenNav);
+document.getElementById("navRecenterBtn")?.addEventListener("click", () => {
+  navFollowMode = true;
+  if (lastGpsPoint && map) map.setView([lastGpsPoint.lat, lastGpsPoint.lon], 16, { animate: true });
+});
+
+// If user drags map manually, pause auto-follow until they tap recenter
+map.on("dragstart", () => { navFollowMode = false; });
+
+// Hook live GPS updates into camera follow + minimal HUD
+const _origUpdateLive = updateLiveTripProgress;
+updateLiveTripProgress = function (userLat, userLon, liveSpeedKmh) {
+  _origUpdateLive(userLat, userLon, liveSpeedKmh);
+  const remKm = computeRemainingDistanceKm(userLat, userLon);
+  syncNavHud(liveSpeedKmh, remKm);
+  if (navFollowMode && document.body.classList.contains("cockpit-nav")) {
+    map.panTo([userLat, userLon], { animate: true, duration: 0.45 });
+  }
+};
