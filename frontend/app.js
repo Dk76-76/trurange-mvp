@@ -273,21 +273,23 @@ function syncGhatSection(tripData, selectedOpt) {
   const coords = selectedOpt?.path_coordinates || tripData?.route?.path_coordinates;
   if (!elev || !elev.available || !Array.isArray(coords) || coords.length < 2) return;
 
-  const gainM = Number(elev.elevation_gain_m || 0);
-  const isGhat = Boolean(elev.steep_climb_warning || gainM >= 120);
+  const gainM = Number(elev.ghat_gain_m ?? elev.elevation_gain_m ?? 0);
+  const hasExplicitWindow =
+    typeof elev.climb_start_km === "number" && typeof elev.climb_end_km === "number";
+  const isGhat = Boolean(elev.steep_climb_warning) && (hasExplicitWindow || gainM >= 180);
   if (!isGhat) return;
 
-  const totalKm = Number(selectedOpt?.distance_km ?? tripData?.route?.distance_km ?? computePolylineDistanceKm(coords));
-  const impactKm = Math.max(1, Math.min(totalKm * 0.6, Number(elev.impact_km || totalKm * 0.25)));
+  const totalKm = Number(
+    selectedOpt?.distance_km ?? tripData?.route?.distance_km ?? computePolylineDistanceKm(coords)
+  );
+  const startKm = hasExplicitWindow
+    ? Math.max(0, Math.min(totalKm, Number(elev.climb_start_km)))
+    : Math.max(0, totalKm * 0.65);
+  const endKm = hasExplicitWindow
+    ? Math.max(startKm, Math.min(totalKm, Number(elev.climb_end_km)))
+    : totalKm;
 
-  const startKm =
-    typeof elev.climb_start_km === "number"
-      ? elev.climb_start_km
-      : Math.max(0, totalKm - impactKm - Math.min(3, totalKm * 0.05));
-  const endKm =
-    typeof elev.climb_end_km === "number"
-      ? elev.climb_end_km
-      : Math.min(totalKm, startKm + impactKm);
+  if (endKm - startKm < 2.0) return;
 
   const startCoord = elev.climb_start_coord || findCoordAtDistanceKm(coords, startKm);
   const endCoord = elev.climb_end_coord || findCoordAtDistanceKm(coords, endKm);
@@ -297,8 +299,9 @@ function syncGhatSection(tripData, selectedOpt) {
     endKm: Number(endKm.toFixed(1)),
     startCoord,
     endCoord,
-    gainM,
+    gainM: Math.round(gainM),
     reservePct: Number(elev.recommended_extra_reserve_pct || 7),
+    isSummitFinish: Boolean(elev.is_summit_finish),
   };
 
   if (startCoord) {
@@ -309,10 +312,11 @@ function syncGhatSection(tripData, selectedOpt) {
       weight: 2,
       fillOpacity: 1,
     })
-      .bindPopup(`<b>Ghat Start</b> · ${activeGhatWindow.startKm} km (+${gainM}m)`)
+      .bindPopup(`<b>Ghat Start</b> · ${activeGhatWindow.startKm} km (+${activeGhatWindow.gainM}m)`)
       .addTo(ghatMarkersLayer);
   }
-  if (endCoord) {
+
+  if (endCoord && !activeGhatWindow.isSummitFinish) {
     L.circleMarker(endCoord, {
       radius: 8,
       fillColor: "#10b981",
@@ -320,7 +324,7 @@ function syncGhatSection(tripData, selectedOpt) {
       weight: 2,
       fillOpacity: 1,
     })
-      .bindPopup(`<b>Ghat End</b> · ${activeGhatWindow.endKm} km`)
+      .bindPopup(`<b>Ghat Summit / Exit</b> · ${activeGhatWindow.endKm} km`)
       .addTo(ghatMarkersLayer);
   }
 }
