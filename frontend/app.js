@@ -1480,7 +1480,7 @@ function syncNavHud(speedKmh, remKm) {
   const sp = Math.max(0, Math.round(Number(speedKmh || 0)));
   const hasValidRem = typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.2;
   const kmLeft = hasValidRem ? remKm : plannedDist;
-
+  
   const minsLeft = hasValidRem
     ? Math.round((kmLeft / Math.max(35, sp > 12 ? sp : Number($("avgSpeed")?.value || 65))) * 60)
     : Math.max(1, Math.round(plannedHrs * 60));
@@ -1488,10 +1488,11 @@ function syncNavHud(speedKmh, remKm) {
   const durationLabel =
     minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft} min`;
 
-  const arrivalClock = new Date(Date.now() + minsLeft * 60000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const arrivalClock = new Date(Date.now() + minsLeft * 60000).toLocaleTimeString("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
 
   if ($("navSpeedVal")) $("navSpeedVal").textContent = sp;
   if ($("navDistLeft")) $("navDistLeft").textContent = kmLeft > 0 ? kmLeft.toFixed(1) : "--";
