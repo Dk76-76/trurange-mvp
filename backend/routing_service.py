@@ -177,8 +177,9 @@ def resolve_location(city_name: str, coord=None):
     return get_city_coordinates(city_name)
 
 
-def _estimate_expressway_pct(route_obj: dict, distance_km: float, duration_hrs: float) -> float:
-    keywords = (
+def _classify_road_type(combined_text: str) -> str:
+    text = (combined_text or "").lower()
+    exp_keywords = (
         "expressway",
         "expwy",
         "ne-",
@@ -186,8 +187,41 @@ def _estimate_expressway_pct(route_obj: dict, distance_km: float, duration_hrs: 
         "delhi-mumbai",
         "amritsar",
         "jamnagar",
-        "corridor",
     )
+    if any(k in text for k in exp_keywords):
+        return "Expressway"
+    if re.search(r"\bnh[-\s]?\d+\b", text) or "national highway" in text:
+        return "NH"
+    if re.search(r"\bsh[-\s]?\d+\b", text) or "state highway" in text:
+        return "SH"
+    return "Local / Arterial"
+
+
+def extract_road_segments(route_obj: dict) -> list[dict]:
+    """Aggregates OSRM step metadata into concise road/highway segments."""
+    segments = []
+    for leg in route_obj.get("legs", []):
+        for step in leg.get("steps", []):
+            dist_km = round(float(step.get("distance", 0.0)) / 1000.0, 2)
+            if dist_km < 0.3:
+                continue
+            name = str(step.get("name") or "").strip()
+            ref = str(step.get("ref") or "").strip()
+            label = ref or name or "Connecting Road"
+            road_type = _classify_road_type(f"{ref} {name}")
+
+            if segments and segments[-1]["label"] == label and segments[-1]["type"] == road_type:
+                segments[-1]["distance_km"] = round(segments[-1]["distance_km"] + dist_km, 2)
+            else:
+                segments.append({
+                    "label": label,
+                    "type": road_type,
+                    "distance_km": dist_km,
+                })
+    return segments[:12]
+
+
+def _estimate_expressway_pct(route_obj: dict, distance_km: float, duration_hrs: float) -> float:
     total_dist = 0.0
     exp_dist = 0.0
 
@@ -197,8 +231,7 @@ def _estimate_expressway_pct(route_obj: dict, distance_km: float, duration_hrs: 
             total_dist += step_km
             name = str(step.get("name", "")).lower()
             ref = str(step.get("ref", "")).lower()
-            combined = f"{name} {ref}"
-            if any(k in combined for k in keywords):
+            if _classify_road_type(f"{ref} {name}") == "Expressway":
                 exp_dist += step_km
 
     if total_dist > 0:
@@ -235,6 +268,7 @@ def get_osrm_route(start_lat: float, start_lon: float, end_lat: float, end_lon: 
         dur_hrs = round(float(r["duration"]) / 3600.0, 2)
         coords = [[coord[1], coord[0]] for coord in r["geometry"]["coordinates"]]
         exp_pct = _estimate_expressway_pct(r, dist_km, dur_hrs)
+        road_segments = extract_road_segments(r)
 
         step = max(1, len(coords) // 250)
         slim_coords = coords[::step]
@@ -247,6 +281,7 @@ def get_osrm_route(start_lat: float, start_lon: float, end_lat: float, end_lon: 
             "distance_km": dist_km,
             "duration_hrs": dur_hrs,
             "expressway_pct": exp_pct,
+            "road_segments": road_segments,
             "full_coords": coords,
             "path_coordinates": slim_coords,
         })
@@ -380,11 +415,12 @@ def _query_overpass(lat: float, lon: float, amenity: str, default_label: str, ra
                 "name": name,
                 "operator": tags.get("operator", "OpenStreetMap Directory"),
                 "status": "OSM Listed (Verify Live Availability)",
+                "confidence": "verified_osm",
                 "distance_km": dist_km,
                 "detour_km": dist_km,
                 "lat": s_lat,
                 "lon": s_lon,
-                "google_maps_url": f"https://www.google.com/maps/search/?api=1&query={s_lat},{s_lon}"
+                "google_maps_url": f"https://www.google.com/maps/search/?api=1&query={s_lat},{s_lon}",
             })
             if len(stations) >= 5:
                 break
@@ -415,22 +451,24 @@ def find_nearby_pitstops(lat: float, lon: float, powertrain_type: str, radius_m:
                 "name": f"{default_label} - Near {town}",
                 "operator": "TruRange Highway Zone Fallback",
                 "status": "Unverified (Search Nearby on Maps)",
+                "confidence": "fallback_estimate",
                 "distance_km": 0.0,
                 "detour_km": 0.0,
                 "lat": round(lat, 6),
                 "lon": round(lon, 6),
-                "google_maps_url": f"https://www.google.com/maps/search/{maps_query}/@{lat},{lon},13z"
+                "google_maps_url": f"https://www.google.com/maps/search/{maps_query}/@{lat},{lon},13z",
             },
             {
                 "name": f"Backup Corridor Stop - {town} Bypass",
                 "operator": "TruRange Corridor Fallback",
                 "status": "Unverified (Check Live App)",
+                "confidence": "fallback_estimate",
                 "distance_km": 5.0,
                 "detour_km": 5.0,
                 "lat": round(lat + 0.02, 6),
                 "lon": round(lon + 0.02, 6),
-                "google_maps_url": f"https://www.google.com/maps/search/{maps_query}/@{lat + 0.02},{lon + 0.02},13z"
-            }
+                "google_maps_url": f"https://www.google.com/maps/search/{maps_query}/@{lat + 0.02},{lon + 0.02},13z",
+            },
         ]
 
     _set_cache(cache_key, stations, "pitstops")

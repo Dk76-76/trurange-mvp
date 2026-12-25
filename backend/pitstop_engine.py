@@ -13,7 +13,6 @@ def estimate_stop_duration_min(car, arrival_pct: float, target_pct: float = 80.0
 
     pct_to_add = max(0.0, target_pct - arrival_pct)
     energy_needed_kwh = battery_kwh * (pct_to_add / 100.0)
-    # Use 80% of peak DC charge rate to account for thermal throttling / charging curve taper
     effective_kw = fast_charge_kw * 0.80
     hours = energy_needed_kwh / effective_kw
     return max(10, int(round(hours * 60)))
@@ -34,13 +33,12 @@ def plan_sequential_pitstops(
     """
     powertrain = car["powertrain_type"]
     target_refill_pct = 80.0 if powertrain == "EV" else 100.0
-    reserve_pct = max(5.0, min(40.0, float(reserve_pct)))  # Minimum safe arrival reserve buffer
+    reserve_pct = max(5.0, min(40.0, float(reserve_pct)))
 
-    # Scale usable leg range slightly by reserve buffer (15% baseline = 1.0x)
     reserve_factor = max(0.65, min(1.10, (100.0 - reserve_pct) / 85.0))
     effective_initial_range_km = round(initial_safe_range_km * reserve_factor, 1)
 
-    if total_distance_km <= effective_initial_range_km:
+    if total_distance_km <= effective_initial_range_km or not full_coords:
         return {
             "needs_pitstop": False,
             "total_stops": 0,
@@ -54,26 +52,22 @@ def plan_sequential_pitstops(
     current_safe_range_km = effective_initial_range_km
     current_pct = initial_pct
     total_stop_time_min = 0
-    max_stops = 8  # Safety guard against infinite loops
+    max_stops = 8
 
     for stop_num in range(1, max_stops + 1):
         remaining_km = total_distance_km - traveled_km
         if remaining_km <= current_safe_range_km:
             break
 
-        # Stop slightly before safe_range runs out
         leg_distance_km = round(current_safe_range_km * 0.98, 1)
         traveled_km = round(traveled_km + leg_distance_km, 1)
-
         if traveled_km >= total_distance_km:
             break
 
-        # Map traveled_km to route coordinate
         ratio = min(0.95, traveled_km / total_distance_km)
         coord_idx = min(len(full_coords) - 1, int(len(full_coords) * ratio))
         stop_coord = full_coords[coord_idx]
 
-        # Estimate arrival % and charging/refuel time
         pct_used = (leg_distance_km / max(1.0, current_safe_range_km)) * max(1.0, current_pct - reserve_pct)
         arrival_pct = round(max(reserve_pct, current_pct - pct_used), 1)
         stop_duration_min = estimate_stop_duration_min(car, arrival_pct, target_refill_pct)
@@ -91,7 +85,6 @@ def plan_sequential_pitstops(
             "alternatives": nearby_stations[1:] if len(nearby_stations) > 1 else [],
         })
 
-        # Update available range for next leg after charging/refueling
         current_pct = target_refill_pct
         current_safe_range_km = round(full_safe_range_km * (target_refill_pct / 100.0) * reserve_factor, 1)
 
@@ -102,6 +95,7 @@ def plan_sequential_pitstops(
         "reserve_pct": reserve_pct,
         "stops": stops,
     }
+
 
 def enrich_trip_intelligence(
     car,
@@ -128,6 +122,7 @@ def enrich_trip_intelligence(
     total_energy_cost = 0.0
     total_fast_80_min = 0
     total_topup_min = 0
+    verified_stops = 0
 
     for idx, stop in enumerate(stops, start=1):
         at_km = float(stop.get("at_km", 0.0))
@@ -151,6 +146,13 @@ def enrich_trip_intelligence(
             fast_min = int(stop.get("estimated_stop_min", 10))
             topup_min = 0
 
+        primary = stop.get("primary_station") or {}
+        confidence = primary.get("confidence") or (
+            "verified_osm" if "Fallback" not in str(primary.get("operator", "")) else "fallback_estimate"
+        )
+        if confidence == "verified_osm":
+            verified_stops += 1
+
         total_energy_cost += stop_cost
         total_fast_80_min += fast_min
         total_topup_min += topup_min
@@ -168,6 +170,7 @@ def enrich_trip_intelligence(
             **stop,
             "leg_distance_km": leg_km,
             "estimated_cost_inr": int(stop_cost),
+            "station_confidence": confidence,
             "charging_curve": {
                 "fast_0_to_80_min": fast_min,
                 "topup_80_to_100_min": topup_min,
@@ -194,10 +197,16 @@ def enrich_trip_intelligence(
     else:
         verdict = "Fuel/Diesel Recommended" if expressway_pct >= 60 else "Flexible"
 
-    toll_est_inr = int(round(float(distance_km) * (1.8 if expressway_pct >= 50 else 1.1)))
+    is_local_short_route = float(distance_km) < 15.0 and float(expressway_pct) == 0.0
+    toll_est_inr = 0 if is_local_short_route else int(round(float(distance_km) * (1.8 if expressway_pct >= 50 else 1.1)))
 
     return {
         "stops": enriched_stops,
+        "pitstop_quality": {
+            "total_stops": len(enriched_stops),
+            "verified_osm_stops": verified_stops,
+            "fallback_stops": max(0, len(enriched_stops) - verified_stops),
+        },
         "gap_radar": {
             "safe_leg_km": safe_leg_km,
             "alerts_count": len(gap_alerts),
@@ -206,6 +215,7 @@ def enrich_trip_intelligence(
         "cost_summary": {
             "energy_or_fuel_inr": int(round(total_energy_cost)),
             "estimated_toll_inr": toll_est_inr,
+            "is_local_short_route": is_local_short_route,
             "total_estimated_inr": int(round(total_energy_cost + toll_est_inr)),
         },
         "charging_breakdown_min": {
@@ -214,4 +224,3 @@ def enrich_trip_intelligence(
         },
         "powertrain_verdict": verdict,
     }
-

@@ -42,6 +42,16 @@ def _sample_coords(coords: list, max_points: int = 45) -> list:
     return [coords[int(round(i * step))] for i in range(max_points)]
 
 
+def _haversine_km_local(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    import math
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
 def analyze_route_elevation(
     path_coordinates: list,
     vehicle_weight_kg: float,
@@ -58,6 +68,10 @@ def analyze_route_elevation(
             "impact_km": 0.0,
             "steep_climb_warning": False,
             "recommended_extra_reserve_pct": 0,
+            "climb_start_km": None,
+            "climb_end_km": None,
+            "climb_start_coord": None,
+            "climb_end_coord": None,
             "profile": [],
         }
 
@@ -86,17 +100,45 @@ def analyze_route_elevation(
             "impact_km": 0.0,
             "steep_climb_warning": False,
             "recommended_extra_reserve_pct": 0,
+            "climb_start_km": None,
+            "climb_end_km": None,
+            "climb_start_coord": None,
+            "climb_end_coord": None,
             "profile": [],
         }
 
+    # Cumulative distance along sampled points
+    cum_km = [0.0]
+    for i in range(1, len(sampled)):
+        d = _haversine_km_local(
+            float(sampled[i - 1][0]), float(sampled[i - 1][1]),
+            float(sampled[i][0]), float(sampled[i][1]),
+        )
+        cum_km.append(cum_km[-1] + d)
+
     gain_m = 0.0
     loss_m = 0.0
+    climb_indices = []
     for i in range(1, len(elevations)):
         diff = elevations[i] - elevations[i - 1]
         if diff > 0:
             gain_m += diff
+            if diff >= 12.0:  # noticeable climb step
+                climb_indices.append(i)
         else:
             loss_m += abs(diff)
+
+    climb_start_km = None
+    climb_end_km = None
+    climb_start_coord = None
+    climb_end_coord = None
+    if climb_indices:
+        start_idx = max(0, climb_indices[0] - 1)
+        end_idx = climb_indices[-1]
+        climb_start_km = round(cum_km[start_idx], 1)
+        climb_end_km = round(cum_km[end_idx], 1)
+        climb_start_coord = [round(float(sampled[start_idx][0]), 5), round(float(sampled[start_idx][1]), 5)]
+        climb_end_coord = [round(float(sampled[end_idx][0]), 5), round(float(sampled[end_idx][1]), 5)]
 
     g = 9.81
     climb_energy_kwh = (vehicle_weight_kg * g * gain_m) / 3_600_000.0
@@ -130,6 +172,10 @@ def analyze_route_elevation(
         "impact_km": impact_km,
         "steep_climb_warning": steep_warning,
         "recommended_extra_reserve_pct": extra_reserve,
+        "climb_start_km": climb_start_km,
+        "climb_end_km": climb_end_km,
+        "climb_start_coord": climb_start_coord,
+        "climb_end_coord": climb_end_coord,
         "profile": profile,
     }
 
@@ -183,7 +229,6 @@ def plan_trip(req: TripPlanRequest):
     if car is None:
         raise HTTPException(status_code=404, detail="Car ID not found.")
 
-    # 1. Resolve start & destination using selected coords (if provided) + cached geocoder fallback
     source_coord = getattr(req, "source_coord", None)
     dest_coord = getattr(req, "dest_coord", None)
     try:
@@ -192,18 +237,15 @@ def plan_trip(req: TripPlanRequest):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    # 2. Fetch real highway routes (primary + alternatives) from OSRM
     distance_km, drive_hrs, full_coords, expressway_pct, route_options = get_osrm_route(
         start_lat, start_lon, end_lat, end_lon
     )
 
-    # 3. Fetch live midpoint + segment-wise weather along route (cached)
     mid_lat, mid_lon = (start_lat + end_lat) / 2.0, (start_lon + end_lon) / 2.0
     live_temp_c = get_live_temperature(mid_lat, mid_lon)
     weather_segments = get_route_weather_segments(full_coords, max_points=7)
     max_route_temp_c = max([seg["temp_c"] for seg in weather_segments] + [live_temp_c])
 
-    # 4. Predict range for current charge/fuel AND full 100% (used for post-pitstop legs)
     current_insights = predict_with_insights(
         car=car,
         current_pct=req.current_pct,
@@ -223,7 +265,6 @@ def plan_trip(req: TripPlanRequest):
         elevation_gain_m_per_km=1.5,
     )
 
-    # 4b. Route elevation analysis (ghat climb & regen recovery)
     curb_weight_kg = float(car.get("curb_weight_kg", 1550) if hasattr(car, "get") else 1550)
     elevation_info = analyze_route_elevation(
         path_coordinates=full_coords,
@@ -255,7 +296,6 @@ def plan_trip(req: TripPlanRequest):
             30.0, round(usable + float(elevation_info["impact_km"]), 1)
         )
 
-    # 5. Run sequential multi-stop pitstop engine
     pitstop_plan = plan_sequential_pitstops(
         car=car,
         total_distance_km=distance_km,
@@ -266,7 +306,6 @@ def plan_trip(req: TripPlanRequest):
         reserve_pct=req.reserve_pct,
     )
 
-    # Downsample route geometry for fast frontend rendering
     step = max(1, len(full_coords) // 250)
     slim_coords = full_coords[::step]
     if slim_coords[-1] != full_coords[-1]:
@@ -293,6 +332,7 @@ def plan_trip(req: TripPlanRequest):
                 "distance_km": opt["distance_km"],
                 "duration_hrs": opt["duration_hrs"],
                 "expressway_pct": opt["expressway_pct"],
+                "road_segments": opt.get("road_segments", []),
                 "path_coordinates": opt["path_coordinates"],
             }
             for opt in route_options
@@ -306,6 +346,7 @@ def plan_trip(req: TripPlanRequest):
         "powertrain_type": car["powertrain_type"],
         "fast_charge_kw": int(car["fast_charge_kw"]),
         "powertrain_verdict": intel["powertrain_verdict"],
+        "pitstop_quality": intel.get("pitstop_quality"),
         "gap_radar": intel["gap_radar"],
         "cost_summary": intel["cost_summary"],
         "charging_breakdown_min": intel["charging_breakdown_min"],
@@ -409,6 +450,7 @@ def submit_feedback(req: FeedbackRequest):
         "message": "Thank you! Real-world feedback recorded for TruRange model training.",
         "estimated_full_actual_km": estimated_full_actual,
     }
+
 
 INCIDENTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "incidents.csv")
 
