@@ -10,43 +10,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
-<!-- Full-Screen Minimal Navigation HUD (Landscape + Portrait) -->
-    <div class="nav-top-banner">
-      <div class="nav-turn-icon">↑</div>
-      <div class="nav-top-text">
-        <strong id="navNextTitle">Continue on route</strong>
-        <span id="navNextSub">Direct drive</span>
-      </div>
-    </div>
-
-    <div class="nav-bottom-bar">
-      <div class="nav-speed-pill">
-        <b id="navSpeedVal">0</b>
-        <small>km/h</small>
-      </div>
-
-      <div class="nav-stats">
-        <div class="nav-stat">
-          <strong id="navTimeLeft">--</strong>
-          <span>Time left</span>
-        </div>
-        <div class="nav-stat">
-          <strong id="navDistLeft">--</strong>
-          <span>km left</span>
-        </div>
-        <div class="nav-stat">
-          <strong id="navEtaVal">--</strong>
-          <span>ETA</span>
-        </div>
-      </div>
-
-      <div class="nav-actions">
-        <button id="navRecenterBtn" class="nav-btn-circle" type="button" aria-label="Follow arrow">◎</button>
-        <button id="navExitBtn" class="nav-btn-exit" type="button">Exit</button>
-      </div>
-    </div>
-  </div>
-<body class="web gm-web">
+<body class="web gm-web pt-fuel">
   <div id="map"></div>
 
   <!-- Minimal Left Rail -->
@@ -76,7 +40,7 @@
   <!-- Top Search + Powertrain Switch + POI Chips -->
   <header id="gmTopBar">
     <div id="gmSearchBox" class="card">
-      <input id="gmAiPrompt" type="text" placeholder="Search trip: e.g. Navsari to Surat">
+      <input id="gmAiPrompt" type="text" placeholder="Search trip: e.g. Navsari to Surat Airport">
       <button id="gmAiApplyBtn" class="btn-sm" type="button">Search</button>
     </div>
     <div id="gmVehicleStrip" aria-label="Vehicle type">
@@ -99,7 +63,7 @@
     <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
   </div>
 
-  <!-- Trip Planner & Results (Hidden until Search / Trip is opened) -->
+  <!-- Trip Planner & Results -->
   <aside id="webSidebar" class="card hidden" aria-label="Trip planner">
     <div class="brand-row">
       <div class="brand-mark" aria-hidden="true">T</div>
@@ -124,7 +88,7 @@
           </div>
           <ul id="carOptionsList"></ul>
         </div>
-        <input type="hidden" id="carSelect" value="EV01">
+        <input type="hidden" id="carSelect" value="DSL01">
       </div>
       <span id="carSpecsBadge"></span>
 
@@ -182,7 +146,7 @@
         <span class="chip">Stops <b id="resStops">--</b></span>
         <span class="chip">Stop time <b id="resStopTime">--</b></span>
         <span class="chip">Temp <b id="resTemp">--</b></span>
-        <button id="toggleArrowBtn" class="chip-btn" type="button">Play Arrow</button>
+        <button id="toggleArrowBtn" class="chip-btn" type="button">Preview Route</button>
       </div>
 
       <div id="impactBox"></div>
@@ -228,7 +192,7 @@
     </div>
   </div>
 
-  <!-- Review Modal (Only on End Drive) -->
+  <!-- Review Modal -->
   <div id="reviewModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
     <div class="modal-card">
       <div class="modal-head">
@@ -242,7 +206,7 @@
         <div><label for="fbOdoStart">Odometer Start (km)</label><input id="fbOdoStart" type="number" placeholder="e.g. 5000"></div>
         <div><label for="fbOdoEnd">Odometer End (km)</label><input id="fbOdoEnd" type="number" placeholder="e.g. 5036"></div>
         <div><label for="fbActualKm">Actual km (optional)</label><input id="fbActualKm" type="number" placeholder="Auto"></div>
-        <div><label for="fbEndPct" id="fbEndLabel">Ended with % (SOC)</label><input id="fbEndPct" type="number" placeholder="e.g. 68"></div>
+        <div><label for="fbEndPct" id="fbEndLabel">Litres Filled / DTE Left</label><input id="fbEndPct" type="number" placeholder="e.g. 68"></div>
         <div><label for="fbFuelCost">Fuel / Energy (₹)</label><input id="fbFuelCost" type="number" placeholder="e.g. 240"></div>
         <div><label for="fbTollCost">Toll Paid (₹)</label><input id="fbTollCost" type="number" placeholder="e.g. 39"></div>
       </div>
@@ -265,6 +229,43 @@
   </aside>
 
   <button id="recenterGpsBtn" type="button" aria-label="Recenter on my location">◎</button>
+
+  <!-- Full-Screen Minimal Navigation HUD -->
+  <div id="navHud" class="hidden" aria-label="Live Navigation HUD">
+    <div class="nav-top-banner">
+      <div class="nav-turn-icon">↑</div>
+      <div class="nav-top-text">
+        <strong id="navNextTitle">Continue on route</strong>
+        <span id="navNextSub">Direct drive</span>
+      </div>
+    </div>
+
+    <div class="nav-bottom-bar">
+      <div class="nav-speed-pill">
+        <b id="navSpeedVal">0</b>
+        <small>km/h</small>
+      </div>
+
+      <div class="nav-stats">
+        <div class="nav-stat">
+          <strong id="navTimeLeft">--</strong>
+          <span>Time left</span>
+        </div>
+        <div class="nav-stat">
+          <strong id="navDistLeft">--</strong>
+          <span>km left</span>
+        </div>
+        <div class="nav-stat">
+          <strong id="navEtaVal">--</strong>
+          <span>ETA</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button id="navExitBtn" class="nav-btn-exit" type="button">Exit</button>
+      </div>
+    </div>
+  </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>

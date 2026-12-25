@@ -9,140 +9,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
-  <style>
-    /* Clean Mobile Sheet Scroll + Visible Plan Button */
-    body.mob #sheet {
-      position: fixed !important;
-      left: 0 !important;
-      right: 0 !important;
-      bottom: 0 !important;
-      transform: none !important;
-      height: var(--vis, 68dvh) !important;
-      max-height: 90dvh !important;
-      display: flex !important;
-      flex-direction: column !important;
-      overflow: hidden !important;
-      border-radius: 24px 24px 0 0 !important;
-      padding: 0 calc(14px + var(--sar, 0px)) 0 calc(14px + var(--sal, 0px)) !important;
-      transition: height 0.22s ease !important;
-      z-index: 860 !important;
-    }
-
-    body.mob #sheet[data-snap="0"] { --vis: 68dvh; }
-    body.mob #sheet[data-snap="1"] { --vis: 88dvh; }
-    body.mob #sheet[data-snap="2"] { --vis: 44dvh; }
-    body.mob #sheet.drag { transition: none !important; }
-
-    body.mob #sheetHandle {
-      flex: 0 0 30px !important;
-      width: 100%;
-      display: grid;
-      place-items: center;
-      border: 0;
-      background: transparent;
-      touch-action: none;
-    }
-
-    body.mob #sheetTabs {
-      flex: 0 0 44px !important;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      border-bottom: 1px solid var(--line);
-    }
-
-    body.mob .sec {
-      flex: 1 1 auto !important;
-      min-height: 0 !important;
-      overflow-y: auto !important;
-      overflow-x: hidden !important;
-      -webkit-overflow-scrolling: touch !important;
-      overscroll-behavior: contain !important;
-      touch-action: pan-y !important;
-      padding: 4px 2px calc(76px + var(--sab, 0px)) !important;
-    }
-
-    body.mob #secPlan #planBtn {
-      position: static;
-      bottom: 6px;
-      z-index: 10;
-      box-shadow: 0 8px 20px rgba(11, 27, 51, 0.28);
-    }
-
-    body.mob #gmRightLayers,
-    body.mob #recenterGpsBtn {
-      z-index: 940 !important;
-    }
-    /* Hide bottom sheet & ALL overlays completely during full-screen navigation */
-body.cockpit-nav #sheet,
-body.cockpit-nav #gmRightLayers,
-body.cockpit-nav #recenterGpsBtn,
-body.cockpit-nav #topActions,
-body.cockpit-nav #pitstopDrawer,
-body.cockpit-nav .leaflet-control-zoom {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
-/* Clean HUD layout (no wrapping on narrow phones) */
-body.cockpit-nav #navHud {
-  display: flex !important;
-  visibility: visible !important;
-  pointer-events: none !important;
-  z-index: 2000 !important;
-}
-
-#navHud .nav-bottom-bar {
-  gap: 10px;
-  padding: 10px 14px;
-  flex-wrap: nowrap;
-}
-
-#navHud .nav-stats {
-  gap: 14px;
-  flex: 1 1 auto;
-  min-width: 0;
-  justify-content: space-around;
-}
-
-#navHud .nav-stat {
-  white-space: nowrap;
-}
-
-#navHud .nav-stat strong {
-  font-size: 16px;
-  line-height: 1.15;
-}
-
-#navHud .nav-stat span {
-  font-size: 9px;
-}
-
-/* Landscape / Rotate -> Full-screen laptop-style cockpit */
-@media (orientation: landscape) {
-  body.cockpit-nav #map {
-    width: 100vw !important;
-    height: 100dvh !important;
-  }
-
-  body.cockpit-nav #navHud .nav-top-banner {
-    padding: 10px 18px;
-    border-radius: 16px;
-  }
-
-  body.cockpit-nav #navHud .nav-bottom-bar {
-    max-width: 920px;
-    padding: 12px 22px;
-    border-radius: 24px;
-  }
-
-  body.cockpit-nav #navHud .nav-stat strong {
-    font-size: 22px;
-  }
-}
-  </style>
 </head>
-<body class="mob">
+<body class="mob pt-fuel">
   <div id="map"></div>
 
   <div id="topActions">
@@ -150,7 +18,7 @@ body.cockpit-nav #navHud {
     <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
   </div>
 
-  <section id="sheet" class="card" data-snap="0" aria-label="Trip panel">
+  <section id="sheet" class="card" data-snap="0" data-tab="0" aria-label="Trip panel">
     <button id="sheetHandle" type="button" aria-label="Drag panel"><i></i></button>
     <div id="sheetTabs" role="tablist">
       <button id="tabPlan" role="tab" aria-selected="true" type="button">Plan</button>
@@ -172,7 +40,7 @@ body.cockpit-nav #navHud {
           </div>
           <ul id="carOptionsList"></ul>
         </div>
-        <input type="hidden" id="carSelect" value="EV01">
+        <input type="hidden" id="carSelect" value="DSL01">
       </div>
       <span id="carSpecsBadge"></span>
 
@@ -256,7 +124,7 @@ body.cockpit-nav #navHud {
         <div class="kpi"><span class="lbl">Temp</span><b id="cockpitTemp">--</b></div>
         <div id="cockpitGps"></div>
       </section>
-      <p id="driveHint" class="sub" style="padding:12px 0">Tap <b>Cockpit</b> at the top for full-screen navigation (works in both Portrait &amp; Landscape).</p>
+      <p id="driveHint" class="sub" style="padding:12px 0">Tap <b>Cockpit</b> at the top for full-screen navigation (Portrait &amp; Landscape).</p>
     </div>
   </section>
 
@@ -320,7 +188,7 @@ body.cockpit-nav #navHud {
 
   <button id="recenterGpsBtn" type="button" aria-label="Recenter on my location">◎</button>
 
-  <!-- Full-Screen Minimal Navigation HUD (Portrait + Landscape) -->
+  <!-- Full-Screen Minimal Navigation HUD -->
   <div id="navHud" class="hidden" aria-label="Live Navigation HUD">
     <div class="nav-top-banner">
       <div class="nav-turn-icon">↑</div>
@@ -368,6 +236,7 @@ body.cockpit-nav #navHud {
       const dr = $('pitstopDrawer');
       const layersWrap = $('gmRightLayers');
       const recenter = $('recenterGpsBtn');
+      const snaps = [0.66, 0.88, 0.44];
 
       const fix = () => setTimeout(() => window.map && window.map.invalidateSize && window.map.invalidateSize(), 260);
       const land = () => matchMedia('(orientation:landscape) and (max-height:520px)').matches;
@@ -381,22 +250,25 @@ body.cockpit-nav #navHud {
         if (recenter) recenter.style.bottom = (b + 68) + 'px';
       }
 
-      function snap(i) {
+      function setTab(k) {
+        sheet.dataset.tab = k;
+        ['Plan', 'Route', 'Drive'].forEach((n, idx) => $('tab' + n).setAttribute('aria-selected', idx === k));
+      }
+
+      function snap(i, tabIndex = null) {
         sheet.dataset.snap = i;
         sheet.style.height = '';
-        ['Plan', 'Route', 'Drive'].forEach((n, k) => $('tab' + n).setAttribute('aria-selected', k === i));
-        setTimeout(() => { fab(); fix(); }, 280);
+        if (tabIndex !== null) setTab(tabIndex);
+        setTimeout(() => { fab(); fix(); }, 260);
       }
 
       ['Plan', 'Route', 'Drive'].forEach((n, k) => {
-        $('tab' + n).onclick = () => snap(k);
+        $('tab' + n).onclick = () => snap(k === 1 ? 1 : 0, k);
       });
 
-      const snaps = [0.68, 0.88, 0.44];
       let y0 = null;
       let h0 = 0;
       const H = $('sheetHandle');
-
       H.onpointerdown = e => {
         y0 = e.clientY;
         h0 = sheet.getBoundingClientRect().height;
@@ -405,11 +277,11 @@ body.cockpit-nav #navHud {
       };
       H.onpointermove = e => {
         if (y0 === null) return;
-        const nh = Math.min(innerHeight * 0.92, Math.max(innerHeight * 0.25, h0 + (y0 - e.clientY)));
+        const nh = Math.min(innerHeight * 0.9, Math.max(innerHeight * 0.28, h0 + (y0 - e.clientY)));
         sheet.style.height = nh + 'px';
         fab();
       };
-      H.onpointerup = e => {
+      H.onpointerup = () => {
         if (y0 === null) return;
         const ratio = sheet.getBoundingClientRect().height / innerHeight;
         y0 = null;
@@ -419,7 +291,7 @@ body.cockpit-nav #navHud {
 
       const rp = $('resultsPanel');
       new MutationObserver(() => {
-        if (!rp.classList.contains('hidden') && sheet.dataset.snap === '0') snap(1);
+        if (!rp.classList.contains('hidden')) snap(1, 1);
       }).observe(rp, { attributes: true, attributeFilter: ['class'] });
 
       new MutationObserver(() => {
@@ -445,7 +317,7 @@ body.cockpit-nav #navHud {
 
       ['resize', 'orientationchange'].forEach(ev => addEventListener(ev, () => { fab(); fix(); }));
       $('planBtn').addEventListener('click', fix);
-      snap(0);
+      snap(0, 0);
       fab();
 
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

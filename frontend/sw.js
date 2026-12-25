@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trurange-shell-v6';
+const CACHE_NAME = 'trurange-shell-v7';
 const SHELL = ['/', '/index.html', '/mobile.html', '/style.css', '/app.js', '/manifest.json'];
 
 self.addEventListener('install', e => {

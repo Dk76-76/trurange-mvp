@@ -1,4 +1,4 @@
-/* TruRange — Clean Google Maps Shell (Web + Mobile) */
+/* TruRange — Final Clean Web + Mobile + Cockpit Stylesheet */
 :root {
   --canvas: #eef1f5;
   --surface: #ffffff;
@@ -51,6 +51,11 @@ body { height: 100dvh; }
   height: 100dvh !important;
   z-index: 1 !important;
   background: #e5e7eb;
+}
+
+.leaflet-overlay-pane svg path.leaflet-interactive {
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .hidden { display: none !important; }
@@ -115,8 +120,9 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand); 
   left: 0;
   right: 0;
   top: 50px;
-  background: #ffffff;
-  border: 1px solid var(--line2);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
   border-radius: 14px;
   box-shadow: var(--sh2);
   padding: 8px;
@@ -124,16 +130,23 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand); 
 #carMenuHead { display: flex; gap: 8px; }
 #carMenuClose { display: none; }
 #carOptionsList { max-height: 280px; overflow: auto; margin: 8px 0 0; padding: 0; list-style: none; }
-#carOptionsList button { border: 0; background: #ffffff; min-height: 42px; border-radius: 8px; }
+#carOptionsList button { border: 0; background: transparent; min-height: 42px; border-radius: 8px; }
 
 .spec-badge, #carSpecsBadge:not(:empty) {
   display: block;
   margin-top: 8px;
   padding: 7px 11px;
   border-radius: 10px;
-  background: var(--brand-l);
-  color: var(--brand-d);
+  background: var(--fuel-l);
+  color: #92400e;
+  border-left: 3px solid var(--fuel);
   font: 600 11px var(--mono);
+}
+body.pt-ev .spec-badge,
+body.pt-ev #carSpecsBadge:not(:empty) {
+  background: var(--ev-l);
+  color: #065f46;
+  border-left-color: var(--ev);
 }
 
 .field { position: relative; display: flex; gap: 8px; align-items: center; }
@@ -150,26 +163,33 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand); 
 
 .sugg {
   position: absolute;
-  z-index: 960;
+  z-index: 980;
   left: 0;
   right: 0;
   top: 48px;
   margin: 0;
   padding: 6px;
   list-style: none;
-  background: #ffffff;
-  border: 1px solid var(--line2);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
   border-radius: 14px;
   box-shadow: var(--sh2);
-  max-height: 220px;
-  overflow: auto;
+  max-height: 240px;
+  overflow-y: auto;
 }
-.sugg > * { padding: 10px; border-radius: 8px; cursor: pointer; }
-.sugg > *:hover { background: var(--brand-l); }
+.sugg button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 9px;
+}
+.sugg button:hover { background: rgba(56, 189, 248, 0.16); }
 
 .row-inline { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 4px; }
 .inline-check, .inline-num { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--ink); }
-.inline-num input { width: 80px; min-height: 38px; }
+.inline-num input { width: 84px; min-height: 38px; }
 
 .btn {
   width: 100%;
@@ -247,7 +267,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand); 
 #toggleCockpitBtn { background: var(--navy); color: #ffffff; border-color: var(--navy); }
 .pill.alert { background: #ffffff; color: #c62f34; border-color: #f4b8ba; }
 
-/* ---- Strict Right-Edge Vertical Stack: + / - top, Location middle, Layers bottom ---- */
+/* ---- Right-Edge Vertical Controls Stack ---- */
 .leaflet-control-zoom {
   border: 0 !important;
   border-radius: 14px;
@@ -276,7 +296,7 @@ body.gm-web .leaflet-top.leaflet-left {
   width: 48px !important;
   height: 48px !important;
   z-index: 930 !important;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line2);
   border-radius: 50%;
   background: #ffffff;
   color: var(--brand);
@@ -366,11 +386,8 @@ body.gm-web .leaflet-top.leaflet-left {
 .prev-sat { background: linear-gradient(135deg, #14532d, #0f172a); }
 .prev-ter { background: linear-gradient(135deg, #86efac, #fde68a); }
 
-/* Hide old duplicate layer dock */
-.layer-dock-row { display: none !important; }
-
 /* ---- Results ---- */
-#route-options-panel { padding: 6px 16px 4px; }
+#route-options-panel { padding: 10px 16px 4px; }
 .sub-head {
   display: flex;
   justify-content: space-between;
@@ -469,19 +486,117 @@ body.gm-web .leaflet-top.leaflet-left {
 .fb .btn, #fbStatus { grid-column: 1 / -1; }
 #fbStatus { font-size: 12px; font-weight: 600; }
 
-/* ---- Cockpit HUD (EV vs Fuel Themes) ---- */
-#cockpitHud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-#cockpitRouteTitle, #cockpitGps { grid-column: 1 / -1; }
+/* ---- Cockpit HUD (Full-Screen Navigation Mode) ---- */
+body.cockpit-nav #gmRail,
+body.cockpit-nav #gmTopBar,
+body.cockpit-nav #webSidebar,
+body.cockpit-nav #sheet,
+body.cockpit-nav #gmRightLayers,
+body.cockpit-nav #topActions,
+body.cockpit-nav #pitstopDrawer,
+body.cockpit-nav #recenterGpsBtn,
+body.cockpit-nav .leaflet-control-zoom {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 
-body.cockpit.pt-ev #webSidebar,
-body.cockpit.pt-ev #cockpitHud { background: #06241b; border-color: #10b981; color: #ecfdf5; }
-body.cockpit.pt-ev #cockpitHud .kpi { background: #0b3b2c; border-color: #10b981; color: #ecfdf5; }
-body.cockpit.pt-ev #toggleCockpitBtn { background: #059669; border-color: #10b981; }
+#navHud {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal));
+}
+#navHud.hidden { display: none !important; }
 
-body.cockpit.pt-fuel #webSidebar,
-body.cockpit.pt-fuel #cockpitHud { background: #2a1804; border-color: #f59e0b; color: #fffbeb; }
-body.cockpit.pt-fuel #cockpitHud .kpi { background: #422607; border-color: #f59e0b; color: #fffbeb; }
-body.cockpit.pt-fuel #toggleCockpitBtn { background: #d97706; border-color: #f59e0b; }
+.nav-top-banner {
+  pointer-events: auto;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(460px, 92vw);
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: #0b1b33;
+  color: #ffffff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+body.pt-ev .nav-top-banner { background: #062c20; border-color: #10b981; }
+body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
+
+.nav-turn-icon { font-size: 24px; line-height: 1; }
+.nav-top-text strong { display: block; font-size: 16px; font-weight: 700; }
+.nav-top-text span { font-size: 12px; opacity: 0.85; }
+
+.nav-bottom-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: rgba(11, 18, 32, 0.94);
+  backdrop-filter: blur(12px);
+  color: #ffffff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-wrap: nowrap;
+}
+
+.nav-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: space-around;
+}
+.nav-stat { white-space: nowrap; }
+.nav-stat strong { display: block; font: 700 18px/1.15 var(--mono); }
+.nav-stat span { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.nav-speed-pill {
+  min-width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0b1220;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  flex: none;
+}
+.nav-speed-pill b { font-size: 18px; line-height: 1; }
+.nav-speed-pill small { font-size: 9px; font-weight: 700; color: #475569; }
+
+.nav-btn-exit {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 0;
+  background: #ef4444;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  flex: none;
+}
+
+@media (orientation: landscape) {
+  body.cockpit-nav .nav-bottom-bar { max-width: 920px; padding: 12px 22px; }
+  body.cockpit-nav .nav-stat strong { font-size: 22px; }
+}
 
 /* ---- WEB Google Maps Shell ---- */
 body.gm-web #gmRail {
@@ -620,8 +735,6 @@ body.gm-web #pitstopDrawer { top: 72px; right: 16px; width: 360px; max-height: c
 /* ---- MOBILE ---- */
 body.mob #topActions { top: calc(10px + var(--sat)); left: calc(10px + var(--sal)); right: calc(10px + var(--sar)); justify-content: flex-end; }
 body.mob .leaflet-control-zoom { display: none; }
-body.mob #recenterGpsBtn { right: calc(16px + var(--sar)) !important; bottom: calc(var(--fab-b) + var(--sab) + 68px) !important; }
-body.mob #gmRightLayers { right: calc(16px + var(--sar)) !important; bottom: calc(var(--fab-b) + var(--sab)) !important; }
 
 body.mob #sheet {
   position: fixed;
@@ -629,26 +742,43 @@ body.mob #sheet {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 90dvh;
+  height: var(--vis, 66dvh);
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
-  padding: 0 calc(16px + var(--sar)) var(--sab) calc(16px + var(--sal));
+  overflow: hidden;
+  padding: 0 calc(14px + var(--sar)) 0 calc(14px + var(--sal));
   border-radius: 24px 24px 0 0;
-  transform: translateY(calc(90dvh - var(--vis, 52dvh)));
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: var(--surface);
+  border-top: 1px solid var(--line2);
   box-shadow: 0 -4px 24px rgba(11, 18, 32, 0.2);
+  transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-body.mob #sheet[data-snap="0"] { --vis: 52dvh; }
-body.mob #sheet[data-snap="1"] { --vis: 82dvh; }
-body.mob #sheet[data-snap="2"] { --vis: 38dvh; }
+body.mob #sheet[data-snap="0"] { --vis: 66dvh; }
+body.mob #sheet[data-snap="1"] { --vis: 88dvh; }
+body.mob #sheet[data-snap="2"] { --vis: 44dvh; }
 body.mob #sheet.drag { transition: none; }
-body.mob #sheetHandle { width: 100%; min-height: 30px; display: grid; place-items: center; border: 0; background: none; touch-action: none; }
+
+body.mob #sheetHandle { flex: 0 0 30px; width: 100%; display: grid; place-items: center; border: 0; background: none; touch-action: none; }
 body.mob #sheetHandle i { width: 40px; height: 4px; border-radius: 2px; background: var(--line2); }
-body.mob #sheetTabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+body.mob #sheetTabs { flex: 0 0 44px; display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
 body.mob #sheetTabs button { min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none; font-weight: 600; color: var(--muted); }
 body.mob #sheetTabs [aria-selected="true"] { color: var(--brand-d); border-bottom-color: var(--brand); }
-body.mob .sec { display: none; flex: 1; overflow: auto; padding-bottom: 24px; }
-body.mob #sheet[data-snap="0"] #secPlan, body.mob #sheet[data-snap="1"] #secRoute, body.mob #sheet[data-snap="2"] #secDrive { display: block; }
+body.mob .sec {
+  display: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 4px 2px calc(36px + var(--sab));
+}
+body.mob #sheet[data-tab="0"] #secPlan,
+body.mob #sheet[data-tab="1"] #secRoute,
+body.mob #sheet[data-tab="2"] #secDrive { display: block; }
+
 body.mob #pitstopDrawer { left: 0; right: 0; bottom: 0; max-height: 72dvh; border-radius: 24px 24px 0 0; }
 body.mob #carDropdownMenu:not(.hidden) {
   position: fixed;
@@ -664,15 +794,12 @@ body.mob #carDropdownMenu:not(.hidden) {
 body.mob #carMenuClose { display: block; min-width: 76px; }
 body.mob #carOptionsList { flex: 1; max-height: none; }
 
-/* ---- Tailwind shim for app.js ---- */
+/* ---- Utilities ---- */
 .flex { display: flex; }
 .flex-col { flex-direction: column; }
-.flex-wrap { flex-wrap: wrap; }
-.items-center { align-items: center; }
-.justify-between { justify-content: space-between; }
+.gap-0\.5 { gap: 2px; }
 .gap-2 { gap: 8px; }
 .p-3 { padding: 12px; }
-.px-2 { padding-inline: 8px; }
 .px-3 { padding-inline: 12px; }
 .py-1\.5 { padding-block: 6px; }
 .py-2 { padding-block: 8px; }
@@ -680,230 +807,24 @@ body.mob #carOptionsList { flex: 1; max-height: none; }
 .shrink-0 { flex-shrink: 0; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .text-xs { font-size: 12px; }
+.text-\[10px\] { font-size: 10px; }
 .font-bold { font-weight: 700; }
 .font-semibold { font-weight: 600; }
 .cursor-pointer { cursor: pointer; }
 .border { border: 1px solid var(--line); }
-/* Mobile App Polish (Matches Web v5 Signal) */
-body.mob #sheet {
-  border-top: 1px solid var(--line2);
-  background: var(--surface);
-}
-
-body.mob #sheetTabs button {
-  font-size: 13px;
-  letter-spacing: -0.01em;
-}
-
-body.mob #carSpecsBadge:not(:empty) {
-  border-left: 3px solid var(--fuel);
-  background: var(--fuel-l);
-  color: #92400e;
-}
-
-body.mob.pt-ev #carSpecsBadge:not(:empty) {
-  border-left-color: var(--ev);
-  background: var(--ev-l);
-  color: #065f46;
-}
-
-body.mob #planBtn {
-  background: var(--navy);
-  box-shadow: 0 6px 18px rgba(11, 27, 51, 0.22);
-}
-
-body.mob #gmRightLayers {
-  border-radius: 18px;
-  padding: 4px;
-}
-
-body.mob #recenterGpsBtn {
-  border-color: var(--line2);
-}
-
-/* =========================================================
-   TruRange Cockpit Mode v2 (Google Maps / Mappls Inspired)
-   Full-screen map, auto-follow arrow, minimal 4-stat HUD
-   ========================================================= */
-body.cockpit-nav #gmRail,
-body.cockpit-nav #gmTopBar,
-body.cockpit-nav #webSidebar,
-body.cockpit-nav #sheet,
-body.cockpit-nav #gmRightLayers,
-body.cockpit-nav #topActions {
-  display: none !important;
-}
-
-#navHud {
-  position: fixed;
-  inset: 0;
-  z-index: 1050;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: calc(14px + var(--sat, 0px)) calc(14px + var(--sar, 0px)) calc(14px + var(--sab, 0px)) calc(14px + var(--sal, 0px));
-}
-
-#navHud.hidden {
-  display: none !important;
-}
-
-.nav-top-banner {
-  pointer-events: auto;
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: min(460px, 92vw);
-  padding: 12px 18px;
-  border-radius: 18px;
-  background: #0b1b33;
-  color: #ffffff;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-body.pt-ev .nav-top-banner { background: #062c20; border-color: #10b981; }
-body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
-
-.nav-turn-icon {
-  font-size: 24px;
-  line-height: 1;
-}
-
-.nav-top-text strong {
-  display: block;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.nav-top-text span {
-  font-size: 12px;
-  opacity: 0.85;
-}
-
-.nav-bottom-bar {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 12px 16px;
-  border-radius: 22px;
-  background: rgba(11, 18, 32, 0.92);
-  backdrop-filter: blur(12px);
-  color: #ffffff;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.nav-stats {
-  display: flex;
-  align-items: baseline;
-  gap: 18px;
-  flex-wrap: nowrap;
-}
-
-.nav-stat strong {
-  display: block;
-  font: 700 22px/1.1 var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.nav-stat span {
-  font-size: 11px;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.nav-speed-pill {
-  min-width: 62px;
-  height: 62px;
-  border-radius: 50%;
-  background: #ffffff;
-  color: #0b1220;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--mono);
-  flex: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-}
-
-.nav-speed-pill b { font-size: 20px; line-height: 1; }
-.nav-speed-pill small { font-size: 9px; font-weight: 700; color: #475569; }
-
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.nav-btn-circle {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  font-size: 18px;
-  display: grid;
-  place-items: center;
-}
-
-.nav-btn-exit {
-  height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 0;
-  background: #ef4444;
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 13px;
-}
-
-/* Landscape Dashboard Mode (Movie-style wide screen) */
-@media (orientation: landscape) and (max-height: 540px) {
-  .nav-top-banner { padding: 8px 14px; }
-  .nav-bottom-bar { max-width: 640px; padding: 8px 14px; }
-  .nav-stat strong { font-size: 19px; }
-  .nav-speed-pill { min-width: 52px; height: 52px; }
-  .nav-speed-pill b { font-size: 17px; }
-}
-/* Clean Cockpit Bottom Bar (no recenter button, no ETA overlap) */
-#navHud .nav-btn-circle {
-  display: none !important;
-}
-
-#navHud .nav-bottom-bar {
-  gap: 12px;
-  padding: 10px 14px;
-  flex-wrap: nowrap;
-}
-
-#navHud .nav-stats {
-  gap: 14px;
-  flex: 1 1 auto;
-  min-width: 0;
-  justify-content: space-around;
-}
-
-#navHud .nav-stat {
-  white-space: nowrap;
-}
-
-#navHud .nav-stat strong {
-  font-size: 15px;
-  line-height: 1.15;
-}
-/* Crisp route stroke over satellite & street tiles */
-.leaflet-overlay-pane svg path.leaflet-interactive {
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+.text-white { color: #ffffff; }
+.text-slate-200 { color: #e2e8f0; }
+.text-slate-400 { color: #94a3b8; }
+.text-cyan-200 { color: #a5f3fc; }
+.text-cyan-400 { color: #22d3ee; }
+.bg-slate-900 { background: #0f172a; }
+.bg-cyan-500\/15 { background: rgba(6, 182, 212, 0.15); }
+.hover\:bg-slate-900:hover { background: #1e293b; }
+.sticky { position: sticky; }
+.top-0 { top: 0; }
+.uppercase { text-transform: uppercase; }
+.tracking-wider { letter-spacing: 0.05em; }
+.w-full { width: 100%; }
+.text-left { text-align: left; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
