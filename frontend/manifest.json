@@ -2,7 +2,7 @@
   "name": "TruRange — EV & Fuel Range Planner",
   "short_name": "TruRange",
   "description": "Drive Far. Drive Sure. Every Kilometer Calculated.",
-  "start_url": "./index.html",
+  "start_url": "./mobile.html",
   "display": "standalone",
   "background_color": "#111827",
   "theme_color": "#111827",
