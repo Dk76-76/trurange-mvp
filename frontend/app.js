@@ -1475,6 +1475,56 @@ function syncNavHud(speedKmh, remKm) {
   );
 
   const sp = Math.max(0, Math.round(Number(speedKmh || 0)));
+  const hasValidRem = typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.02;
+  const kmLeft = hasValidRem ? remKm : plannedDist;
+
+  const activeSpeed =
+    sp >= 2
+      ? sp
+      : isUserDriving
+      ? Math.max(25, Number($("avgSpeed")?.value || 60))
+      : 5;
+
+  const minsLeft =
+    kmLeft > 0.02
+      ? Math.max(1, Math.round((kmLeft / activeSpeed) * 60))
+      : Math.max(1, Math.round(plannedHrs * 60));
+
+  const durationLabel =
+    minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft} min`;
+
+  const arrivalClock = new Date(Date.now() + minsLeft * 60000).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  if ($("navSpeedVal")) $("navSpeedVal").textContent = sp;
+  if ($("navDistLeft")) $("navDistLeft").textContent = kmLeft > 0 ? kmLeft.toFixed(1) : "--";
+  if ($("navTimeLeft")) $("navTimeLeft").textContent = durationLabel;
+  if ($("navEtaVal")) $("navEtaVal").textContent = arrivalClock;
+
+  const stop = latestTripData?.pitstop_plan?.stops?.[0];
+  const destLabel = cleanPlaceLabel(
+    $("destCity")?.value || latestTripData?.route?.destination,
+    "Destination"
+  );
+  const roadInfo = formatRoadBadge(currentRouteOptions[activeRouteIndex], latestTripData?.route);
+
+  if ($("navNextTitle")) {
+    $("navNextTitle").textContent = stop
+      ? `${stop.primary_station?.name || `Stop ${stop.stop_number}`} · ${stop.at_km} km`
+      : `${roadInfo.label} → ${destLabel}`;
+  }
+  if ($("navNextSub")) {
+    $("navNextSub").textContent = activeGhatWindow
+      ? `Ghat zone ${activeGhatWindow.startKm}–${activeGhatWindow.endKm} km · Trip time ${durationLabel}`
+      : stop
+      ? `Refill ~${stop.estimated_stop_min} min · Trip time ${durationLabel}`
+      : `Trip time ${durationLabel} · ${roadInfo.tag}`;
+  }
+}
+
+  const sp = Math.max(0, Math.round(Number(speedKmh || 0)));
   const hasValidRem = typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.2;
   const kmLeft = hasValidRem ? remKm : plannedDist;
 
@@ -1617,10 +1667,10 @@ function computeRemainingDistanceKm(userLat, userLon) {
 
 function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
   const remKm = computeRemainingDistanceKm(userLat, userLon);
-  if (latestTripData && typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.5) {
+  if (latestTripData && typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.05) {
     const roundedKm = remKm.toFixed(1);
-    const speed = Math.max(25, Number(liveSpeedKmh || $("avgSpeed")?.value || 60));
-    const remMin = Math.round((remKm / speed) * 60);
+    const speed = Math.max(5, Number(liveSpeedKmh || (isUserDriving ? $("avgSpeed")?.value : 5) || 5));
+    const remMin = Math.max(1, Math.round((remKm / speed) * 60));
     if ($("resDist")) $("resDist").innerText = `${roundedKm} km left`;
     if ($("resTime")) $("resTime").innerText = `${remMin} min left`;
   }

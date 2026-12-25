@@ -501,49 +501,31 @@ body.cockpit-nav .leaflet-control-zoom {
   pointer-events: none !important;
 }
 
-#navHud {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
+.nav-bottom-stack {
   pointer-events: none;
+  position: relative;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal));
+  align-items: flex-end;
+  gap: 8px;
 }
-#navHud.hidden { display: none !important; }
 
-.nav-top-banner {
+.nav-speed-float {
   pointer-events: auto;
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: min(460px, 92vw);
-  padding: 12px 18px;
-  border-radius: 18px;
-  background: #0b1b33;
-  color: #ffffff;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding-right: 6px;
 }
-body.pt-ev .nav-top-banner { background: #062c20; border-color: #10b981; }
-body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
-
-.nav-turn-icon { font-size: 24px; line-height: 1; }
-.nav-top-text strong { display: block; font-size: 16px; font-weight: 700; }
-.nav-top-text span { font-size: 12px; opacity: 0.85; }
 
 .nav-bottom-bar {
   pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  max-width: 780px;
-  margin: 0 auto;
-  padding: 10px 16px;
+  padding: 10px 14px;
   border-radius: 22px;
   background: rgba(11, 18, 32, 0.94);
   backdrop-filter: blur(12px);
@@ -556,17 +538,18 @@ body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
 .nav-stats {
   display: flex;
   align-items: baseline;
-  gap: 16px;
+  gap: 12px;
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
   justify-content: space-around;
 }
-.nav-stat { white-space: nowrap; }
-.nav-stat strong { display: block; font: 700 18px/1.15 var(--mono); }
+.nav-stat { white-space: nowrap; min-width: 0; }
+.nav-stat strong { display: block; font: 700 17px/1.15 var(--mono); }
 .nav-stat span { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
 
 .nav-speed-pill {
-  min-width: 58px;
+  width: 58px;
   height: 58px;
   border-radius: 50%;
   background: #ffffff;
@@ -576,7 +559,8 @@ body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
   align-items: center;
   justify-content: center;
   font-family: var(--mono);
-  flex: none;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  border: 2px solid #0b1b33;
 }
 .nav-speed-pill b { font-size: 18px; line-height: 1; }
 .nav-speed-pill small { font-size: 9px; font-weight: 700; color: #475569; }
@@ -593,9 +577,10 @@ body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
   flex: none;
 }
 
-@media (orientation: landscape) {
-  body.cockpit-nav .nav-bottom-bar { max-width: 920px; padding: 12px 22px; }
-  body.cockpit-nav .nav-stat strong { font-size: 22px; }
+@media (max-width: 420px) {
+  .nav-stats { gap: 8px; }
+  .nav-stat strong { font-size: 15px; }
+  .nav-btn-exit { padding: 0 14px; }
 }
 
 /* ---- WEB Google Maps Shell ---- */
