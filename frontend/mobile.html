@@ -107,6 +107,8 @@
 
         <button id="openReviewBtn" class="btn btn-outline" type="button">End Drive &amp; Log Review</button>
       </div>
+
+      <p id="routeEmptyHint" class="sub" style="padding:12px 0">Plan a trip in <b>Plan</b> tab to see routes &amp; stops here.</p>
     </div>
 
     <div id="secDrive" class="sec">
@@ -124,7 +126,23 @@
         <div class="kpi"><span class="lbl">Temp</span><b id="cockpitTemp">--</b></div>
         <div id="cockpitGps"></div>
       </section>
-      <p id="driveHint" class="sub" style="padding:12px 0">Tap <b>Cockpit</b> at the top for full-screen navigation (Portrait &amp; Landscape).</p>
+
+      <p id="driveHint" class="sub" style="padding:10px 0 4px">Tap <b>Cockpit</b> at the top for full-screen navigation (Portrait &amp; Landscape).</p>
+
+      <div id="driveComingSoon" class="coming-soon-grid">
+        <div class="coming-soon-card">
+          <strong>Round Trip</strong>
+          <span>Coming soon · Return leg &amp; fuel buffer</span>
+        </div>
+        <div class="coming-soon-card">
+          <strong>Friends / Group Trip</strong>
+          <span>Coming soon · Shared waypoints &amp; convoy stops</span>
+        </div>
+        <div class="coming-soon-card">
+          <strong>Km-Only Trip</strong>
+          <span>Coming soon · Distance &amp; ETA without fuel math</span>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -263,7 +281,7 @@
       }
 
       ['Plan', 'Route', 'Drive'].forEach((n, k) => {
-        $('tab' + n).onclick = () => snap(k === 1 ? 1 : 0, k);
+        $('tab' + n).onclick = () => snap(Number(sheet.dataset.snap || 0), k);
       });
 
       let y0 = null;
@@ -291,7 +309,9 @@
 
       const rp = $('resultsPanel');
       new MutationObserver(() => {
-        if (!rp.classList.contains('hidden')) snap(1, 1);
+        const hasResults = !rp.classList.contains('hidden');
+        $('routeEmptyHint')?.classList.toggle('hidden', hasResults);
+        if (hasResults) setTab(1);
       }).observe(rp, { attributes: true, attributeFilter: ['class'] });
 
       new MutationObserver(() => {
