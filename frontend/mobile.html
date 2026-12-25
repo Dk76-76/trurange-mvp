@@ -9,57 +9,73 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* Exact Mobile Scroll Fix: Resize sheet height instead of translating it off-screen */
+    body.mob #sheet {
+      position: fixed !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      transform: none !important;
+      height: var(--vis, 56dvh) !important;
+      max-height: 92dvh !important;
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+      border-radius: 24px 24px 0 0 !important;
+      padding: 0 calc(16px + var(--sar, 0px)) 0 calc(16px + var(--sal, 0px)) !important;
+      transition: height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+      z-index: 860 !important;
+    }
+
+    body.mob #sheet[data-snap="0"] { --vis: 58dvh; }
+    body.mob #sheet[data-snap="1"] { --vis: 86dvh; }
+    body.mob #sheet[data-snap="2"] { --vis: 42dvh; }
+    body.mob #sheet.drag { transition: none !important; }
+
+    body.mob #sheetHandle {
+      flex: 0 0 32px !important;
+      width: 100%;
+      display: grid;
+      place-items: center;
+      border: 0;
+      background: transparent;
+      touch-action: none;
+    }
+
+    body.mob #sheetTabs {
+      flex: 0 0 auto !important;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--line);
+    }
+
+    body.mob .sec {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      -webkit-overflow-scrolling: touch !important;
+      overscroll-behavior: contain !important;
+      touch-action: pan-y !important;
+      padding-bottom: calc(36px + var(--sab, 0px)) !important;
+    }
+  </style>
 </head>
-<!-- Full-Screen Minimal Navigation HUD (Landscape + Portrait) -->
-  <div id="navHud" class="hidden" aria-label="Live Navigation HUD">
-    <div class="nav-top-banner">
-      <div class="nav-turn-icon">↑</div>
-      <div class="nav-top-text">
-        <strong id="navNextTitle">Continue on route</strong>
-        <span id="navNextSub">Direct drive</span>
-      </div>
-    </div>
-
-    <div class="nav-bottom-bar">
-      <div class="nav-speed-pill">
-        <b id="navSpeedVal">0</b>
-        <small>km/h</small>
-      </div>
-
-      <div class="nav-stats">
-        <div class="nav-stat">
-          <strong id="navTimeLeft">--</strong>
-          <span>Time left</span>
-        </div>
-        <div class="nav-stat">
-          <strong id="navDistLeft">--</strong>
-          <span>km left</span>
-        </div>
-        <div class="nav-stat">
-          <strong id="navEtaVal">--</strong>
-          <span>ETA</span>
-        </div>
-      </div>
-
-      <div class="nav-actions">
-        <button id="navRecenterBtn" class="nav-btn-circle" type="button" aria-label="Follow arrow">◎</button>
-        <button id="navExitBtn" class="nav-btn-exit" type="button">Exit</button>
-      </div>
-    </div>
-  </div>
 <body class="mob">
   <div id="map"></div>
+
   <div id="topActions">
-    <button id="toggleCockpitBtn" class="pill" type="button">Cockpit Mode</button>
+    <button id="toggleCockpitBtn" class="pill" type="button">Cockpit</button>
     <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
   </div>
 
   <section id="sheet" class="card" data-snap="0" aria-label="Trip panel">
-    <button id="sheetHandle" aria-label="Drag panel"><i></i></button>
+    <button id="sheetHandle" type="button" aria-label="Drag panel"><i></i></button>
     <div id="sheetTabs" role="tablist">
-      <button id="tabPlan" role="tab" aria-selected="true">Plan</button>
-      <button id="tabRoute" role="tab" aria-selected="false">Route &amp; Stops</button>
-      <button id="tabDrive" role="tab" aria-selected="false">Drive Mode</button>
+      <button id="tabPlan" role="tab" aria-selected="true" type="button">Plan</button>
+      <button id="tabRoute" role="tab" aria-selected="false" type="button">Route &amp; Stops</button>
+      <button id="tabDrive" role="tab" aria-selected="false" type="button">Drive Mode</button>
     </div>
 
     <div id="secPlan" class="sec">
@@ -103,23 +119,23 @@
       <label for="avgSpeed">Average speed <b id="speedVal">90 km/h</b></label>
       <input id="avgSpeed" type="range" min="40" max="130" value="90">
 
-      <div class="field" style="margin-top:12px;align-items:center;justify-content:space-between">
-        <label style="margin:0;gap:8px;justify-content:flex-start">
+      <div class="row-inline">
+        <label class="inline-check">
           <input id="acOn" type="checkbox" checked> AC on
         </label>
-        <label style="margin:0;gap:8px">
-          Load kg <input id="payloadKg" type="number" inputmode="numeric" min="0" max="800" value="150" style="width:90px">
+        <label class="inline-num">
+          Load kg <input id="payloadKg" type="number" inputmode="numeric" min="0" max="800" value="150">
         </label>
       </div>
 
-      <button id="planBtn" class="btn" type="button">Plan trip</button>
+      <button id="planBtn" class="btn" type="button">Plan Route</button>
       <div id="errorBox" class="hidden" role="alert"></div>
       <div id="gpsStatus" role="status"></div>
     </div>
 
     <div id="secRoute" class="sec">
       <div id="route-options-panel" style="display:none">
-        <span id="route-options-count">0 routes</span>
+        <div class="sub-head">Routes <span id="route-options-count">0 options</span></div>
         <div id="route-options-bar"></div>
       </div>
 
@@ -128,14 +144,14 @@
           <div class="kpi"><span class="lbl">Distance</span><b id="resDist">--</b></div>
           <div class="kpi"><span class="lbl">Drive time</span><b id="resTime">--</b></div>
           <div class="kpi"><span class="lbl">Range band</span><b id="resBand">--</b></div>
-          <div class="kpi"><span class="lbl">Expected arrival</span><b id="resExpected">--</b></div>
+          <div class="kpi"><span class="lbl">Expected</span><b id="resExpected">--</b></div>
         </div>
 
         <div class="chips">
           <span class="chip">Stops <b id="resStops">--</b></span>
           <span class="chip">Stop time <b id="resStopTime">--</b></span>
           <span class="chip">Temp <b id="resTemp">--</b></span>
-          <button id="toggleArrowBtn" class="pill" type="button" style="height:36px;min-height:36px">Route arrows</button>
+          <button id="toggleArrowBtn" class="chip-btn" type="button">Preview Route</button>
         </div>
 
         <div id="impactBox"></div>
@@ -151,7 +167,7 @@
         <div class="kpi"><span class="lbl">Cost</span><b id="cockpitCost">--</b></div>
         <div class="kpi"><span class="lbl">Reserve</span><b id="cockpitReserve">--</b></div>
         <div class="kpi"><span class="lbl">Range band</span><b id="cockpitRangeBand">--</b></div>
-        <div class="kpi"><span class="lbl">Expected arrival</span><b id="cockpitExpected">--</b></div>
+        <div class="kpi"><span class="lbl">Expected</span><b id="cockpitExpected">--</b></div>
         <div class="kpi" style="grid-column:span 2">
           <span class="lbl">Next stop</span>
           <b id="cockpitNextStop">--</b>
@@ -160,11 +176,11 @@
         <div class="kpi"><span class="lbl">Temp</span><b id="cockpitTemp">--</b></div>
         <div id="cockpitGps"></div>
       </section>
-      <p id="driveHint" class="sub" style="padding:8px 0">Turn on Cockpit Mode to see live drive stats here.</p>
+      <p id="driveHint" class="sub" style="padding:12px 0">Tap <b>Cockpit</b> at the top for full-screen navigation (works in both Portrait &amp; Landscape).</p>
     </div>
   </section>
 
-  <!-- Hidden Review Modal (Opens only on End Drive & Log Review) -->
+  <!-- Hidden Review Modal -->
   <div id="reviewModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
     <div class="modal-card">
       <div class="modal-head">
@@ -178,15 +194,16 @@
         <div><label for="fbOdoStart">Odometer Start (km)</label><input id="fbOdoStart" type="number" inputmode="decimal" placeholder="e.g. 5000"></div>
         <div><label for="fbOdoEnd">Odometer End (km)</label><input id="fbOdoEnd" type="number" inputmode="decimal" placeholder="e.g. 5036"></div>
         <div><label for="fbActualKm">Actual km (optional)</label><input id="fbActualKm" type="number" inputmode="decimal" placeholder="Auto"></div>
-        <div><label for="fbEndPct" id="fbEndLabel">Ended with %</label><input id="fbEndPct" type="number" inputmode="decimal" placeholder="e.g. 68"></div>
+        <div><label for="fbEndPct" id="fbEndLabel">Litres Filled / DTE Left</label><input id="fbEndPct" type="number" inputmode="decimal" placeholder="e.g. 68"></div>
         <div><label for="fbFuelCost">Fuel / Energy (₹)</label><input id="fbFuelCost" type="number" inputmode="decimal" placeholder="e.g. 240"></div>
         <div><label for="fbTollCost">Toll Paid (₹)</label><input id="fbTollCost" type="number" inputmode="decimal" placeholder="e.g. 39"></div>
       </div>
-      <button id="fbSubmitBtn" class="btn" type="button">Send feedback</button>
+      <button id="fbSubmitBtn" class="btn" type="button">Save Trip Review</button>
       <div id="fbStatus"></div>
     </div>
   </div>
 
+  <!-- Pitstop Details Drawer -->
   <aside id="pitstopDrawer" class="card hidden" aria-label="Pitstop details">
     <button id="closePitstopDrawerBtn" class="ghost" type="button" aria-label="Close">✕</button>
     <span id="drawerStopBadge"></span>
@@ -223,6 +240,44 @@
 
   <button id="recenterGpsBtn" type="button" aria-label="Recenter on my location">◎</button>
 
+  <!-- Full-Screen Minimal Navigation HUD (Portrait + Landscape) -->
+  <div id="navHud" class="hidden" aria-label="Live Navigation HUD">
+    <div class="nav-top-banner">
+      <div class="nav-turn-icon">↑</div>
+      <div class="nav-top-text">
+        <strong id="navNextTitle">Continue on route</strong>
+        <span id="navNextSub">Direct drive</span>
+      </div>
+    </div>
+
+    <div class="nav-bottom-bar">
+      <div class="nav-speed-pill">
+        <b id="navSpeedVal">0</b>
+        <small>km/h</small>
+      </div>
+
+      <div class="nav-stats">
+        <div class="nav-stat">
+          <strong id="navTimeLeft">--</strong>
+          <span>Time left</span>
+        </div>
+        <div class="nav-stat">
+          <strong id="navDistLeft">--</strong>
+          <span>km left</span>
+        </div>
+        <div class="nav-stat">
+          <strong id="navEtaVal">--</strong>
+          <span>ETA</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button id="navRecenterBtn" class="nav-btn-circle" type="button" aria-label="Follow arrow">◎</button>
+        <button id="navExitBtn" class="nav-btn-exit" type="button">Exit</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     window.TRURANGE_API = 'https://dk76-76--trurange-api-fastapi-app.us-east.modal.run';
@@ -233,62 +288,54 @@
       const hud = $('cockpitHud');
       const dr = $('pitstopDrawer');
       const layersWrap = $('gmRightLayers');
+      const recenter = $('recenterGpsBtn');
 
-      const fix = () => setTimeout(() => window.map && window.map.invalidateSize && window.map.invalidateSize(), 300);
+      const fix = () => setTimeout(() => window.map && window.map.invalidateSize && window.map.invalidateSize(), 260);
       const land = () => matchMedia('(orientation:landscape) and (max-height:520px)').matches;
 
       function fab() {
         let top = land() ? innerHeight : sheet.getBoundingClientRect().top;
         if (!dr.classList.contains('hidden')) top = Math.min(top, dr.getBoundingClientRect().top);
-        const b = (land() ? 16 : Math.max(16, innerHeight - top + 12)) + 'px';
-        R.style.setProperty('--fab-b', b);
-        if (layersWrap) layersWrap.style.bottom = b;
-      }
-
-      let wl = null;
-      async function wake(on) {
-        try {
-          if (on && 'wakeLock' in navigator) {
-            wl = await navigator.wakeLock.request('screen');
-          } else if (wl) {
-            await wl.release();
-            wl = null;
-          }
-        } catch (e) {}
+        const b = land() ? 16 : Math.max(16, innerHeight - top + 12);
+        R.style.setProperty('--fab-b', b + 'px');
+        if (layersWrap) layersWrap.style.bottom = b + 'px';
+        if (recenter) recenter.style.bottom = (b + 68) + 'px';
       }
 
       function snap(i) {
         sheet.dataset.snap = i;
-        sheet.style.transform = '';
+        sheet.style.height = '';
         ['Plan', 'Route', 'Drive'].forEach((n, k) => $('tab' + n).setAttribute('aria-selected', k === i));
-        wake(i === 2 || !hud.classList.contains('hidden'));
-        setTimeout(() => { fab(); fix(); }, 320);
+        setTimeout(() => { fab(); fix(); }, 280);
       }
+
       ['Plan', 'Route', 'Drive'].forEach((n, k) => {
         $('tab' + n).onclick = () => snap(k);
       });
 
-      const vis = [0.5, 0.8, 0.36];
+      const snaps = [0.58, 0.86, 0.42];
       let y0 = null;
-      let v0 = 0;
+      let h0 = 0;
       const H = $('sheetHandle');
+
       H.onpointerdown = e => {
         y0 = e.clientY;
-        v0 = innerHeight - sheet.getBoundingClientRect().top;
+        h0 = sheet.getBoundingClientRect().height;
         sheet.classList.add('drag');
         H.setPointerCapture(e.pointerId);
       };
       H.onpointermove = e => {
         if (y0 === null) return;
-        const v = Math.min(innerHeight * 0.9, Math.max(innerHeight * 0.2, v0 + y0 - e.clientY));
-        sheet.style.transform = 'translateY(' + (innerHeight * 0.9 - v) + 'px)';
+        const nh = Math.min(innerHeight * 0.92, Math.max(innerHeight * 0.25, h0 + (y0 - e.clientY)));
+        sheet.style.height = nh + 'px';
+        fab();
       };
       H.onpointerup = e => {
         if (y0 === null) return;
-        const v = (v0 + y0 - e.clientY) / innerHeight;
+        const ratio = sheet.getBoundingClientRect().height / innerHeight;
         y0 = null;
         sheet.classList.remove('drag');
-        snap(vis.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(vis[b] - v) ? i : b), 0));
+        snap(snaps.reduce((b, x, i) => (Math.abs(x - ratio) < Math.abs(snaps[b] - ratio) ? i : b), 0));
       };
 
       const rp = $('resultsPanel');
@@ -298,22 +345,10 @@
 
       new MutationObserver(() => {
         const on = !hud.classList.contains('hidden');
-        $('driveHint').classList.toggle('hidden', on);
-        if (on) snap(2);
-        else wake(false);
+        $('driveHint')?.classList.toggle('hidden', on);
       }).observe(hud, { attributes: true, attributeFilter: ['class'] });
 
-      new MutationObserver(() => setTimeout(fab, 300)).observe(dr, { attributes: true, attributeFilter: ['class'] });
-
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && sheet.dataset.snap === '2') wake(true);
-      });
-
-      function vv() {
-        R.style.setProperty('--vvh', (window.visualViewport ? visualViewport.height : innerHeight) + 'px');
-      }
-      if (window.visualViewport) visualViewport.addEventListener('resize', vv);
-      vv();
+      new MutationObserver(() => setTimeout(fab, 260)).observe(dr, { attributes: true, attributeFilter: ['class'] });
 
       const revModal = $('reviewModalBackdrop');
       $('openReviewBtn')?.addEventListener('click', () => revModal?.classList.remove('hidden'));
@@ -329,30 +364,10 @@
         }, 60);
       });
 
-      const C = /-?\d+\.\d{3,},\s*-?\d+\.\d{3,}/;
-      const CG = new RegExp(C, 'g');
-      function scrub(n) {
-        if (!n) return;
-        const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
-        let t;
-        while ((t = w.nextNode())) {
-          if (C.test(t.nodeValue)) t.nodeValue = t.nodeValue.replace(CG, 'Destination Pin');
-        }
-      }
-      ['resultsPanel', 'cockpitRouteTitle', 'impactBox', 'drawerStationMeta'].forEach(id => {
-        const el = $(id);
-        if (el) {
-          new MutationObserver(() => scrub(el)).observe(el, {
-            childList: true,
-            subtree: true,
-            characterData: true
-          });
-        }
-      });
-
-      ['resize', 'orientationchange'].forEach(e => addEventListener(e, () => { vv(); fab(); fix(); }));
+      ['resize', 'orientationchange'].forEach(ev => addEventListener(ev, () => { fab(); fix(); }));
       $('planBtn').addEventListener('click', fix);
       snap(0);
+      fab();
 
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
     })();
