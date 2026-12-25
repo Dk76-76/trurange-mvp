@@ -10,31 +10,31 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
   <style>
-    /* Exact Mobile Scroll Fix: Resize sheet height instead of translating it off-screen */
+    /* Clean Mobile Sheet Scroll + Visible Plan Button */
     body.mob #sheet {
       position: fixed !important;
       left: 0 !important;
       right: 0 !important;
       bottom: 0 !important;
       transform: none !important;
-      height: var(--vis, 56dvh) !important;
-      max-height: 92dvh !important;
+      height: var(--vis, 68dvh) !important;
+      max-height: 90dvh !important;
       display: flex !important;
       flex-direction: column !important;
       overflow: hidden !important;
       border-radius: 24px 24px 0 0 !important;
-      padding: 0 calc(16px + var(--sar, 0px)) 0 calc(16px + var(--sal, 0px)) !important;
-      transition: height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+      padding: 0 calc(14px + var(--sar, 0px)) 0 calc(14px + var(--sal, 0px)) !important;
+      transition: height 0.22s ease !important;
       z-index: 860 !important;
     }
 
-    body.mob #sheet[data-snap="0"] { --vis: 58dvh; }
-    body.mob #sheet[data-snap="1"] { --vis: 86dvh; }
-    body.mob #sheet[data-snap="2"] { --vis: 42dvh; }
+    body.mob #sheet[data-snap="0"] { --vis: 68dvh; }
+    body.mob #sheet[data-snap="1"] { --vis: 88dvh; }
+    body.mob #sheet[data-snap="2"] { --vis: 44dvh; }
     body.mob #sheet.drag { transition: none !important; }
 
     body.mob #sheetHandle {
-      flex: 0 0 32px !important;
+      flex: 0 0 30px !important;
       width: 100%;
       display: grid;
       place-items: center;
@@ -44,7 +44,7 @@
     }
 
     body.mob #sheetTabs {
-      flex: 0 0 auto !important;
+      flex: 0 0 44px !important;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       border-bottom: 1px solid var(--line);
@@ -58,8 +58,88 @@
       -webkit-overflow-scrolling: touch !important;
       overscroll-behavior: contain !important;
       touch-action: pan-y !important;
-      padding-bottom: calc(36px + var(--sab, 0px)) !important;
+      padding: 4px 2px calc(76px + var(--sab, 0px)) !important;
     }
+
+    body.mob #secPlan #planBtn {
+      position: sticky;
+      bottom: 6px;
+      z-index: 10;
+      box-shadow: 0 8px 20px rgba(11, 27, 51, 0.28);
+    }
+
+    body.mob #gmRightLayers,
+    body.mob #recenterGpsBtn {
+      z-index: 940 !important;
+    }
+    /* Hide bottom sheet & ALL overlays completely during full-screen navigation */
+body.cockpit-nav #sheet,
+body.cockpit-nav #gmRightLayers,
+body.cockpit-nav #recenterGpsBtn,
+body.cockpit-nav #topActions,
+body.cockpit-nav #pitstopDrawer,
+body.cockpit-nav .leaflet-control-zoom {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Clean HUD layout (no wrapping on narrow phones) */
+body.cockpit-nav #navHud {
+  display: flex !important;
+  visibility: visible !important;
+  pointer-events: none !important;
+  z-index: 2000 !important;
+}
+
+#navHud .nav-bottom-bar {
+  gap: 10px;
+  padding: 10px 14px;
+  flex-wrap: nowrap;
+}
+
+#navHud .nav-stats {
+  gap: 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: space-around;
+}
+
+#navHud .nav-stat {
+  white-space: nowrap;
+}
+
+#navHud .nav-stat strong {
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+#navHud .nav-stat span {
+  font-size: 9px;
+}
+
+/* Landscape / Rotate -> Full-screen laptop-style cockpit */
+@media (orientation: landscape) {
+  body.cockpit-nav #map {
+    width: 100vw !important;
+    height: 100dvh !important;
+  }
+
+  body.cockpit-nav #navHud .nav-top-banner {
+    padding: 10px 18px;
+    border-radius: 16px;
+  }
+
+  body.cockpit-nav #navHud .nav-bottom-bar {
+    max-width: 920px;
+    padding: 12px 22px;
+    border-radius: 24px;
+  }
+
+  body.cockpit-nav #navHud .nav-stat strong {
+    font-size: 22px;
+  }
+}
   </style>
 </head>
 <body class="mob">
@@ -313,7 +393,7 @@
         $('tab' + n).onclick = () => snap(k);
       });
 
-      const snaps = [0.58, 0.86, 0.42];
+      const snaps = [0.68, 0.88, 0.44];
       let y0 = null;
       let h0 = 0;
       const H = $('sheetHandle');
