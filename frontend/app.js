@@ -1170,7 +1170,7 @@ function selectRouteOption(idx, tripData, restartArrow = false) {
 
   routeLayer = altRouteLayers[idx] || routeLayer;
   if (routeLayer) {
-    map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
+    map.fitBounds(routeLayer.getBounds(), { padding: [40, 40], maxZoom: 16 });
     if (restartArrow) startRouteArrowAnimation(true);
   }
 
@@ -1371,11 +1371,16 @@ function enterFullscreenNav() {
 
   syncNavHud(smoothedSpeedKmh, remKm && remKm > 0.2 ? remKm : plannedDist);
 
-  if (lastGpsPoint && map) {
-    map.setView([lastGpsPoint.lat, lastGpsPoint.lon], 18, { animate: true });
-  } else if (routeLayer && map) {
-    const start = routeLayer.getLatLngs()?.[0];
-    if (start) map.setView(start, 17, { animate: true });
+ const startCoord =
+    latestTripData?.route?.start_coord ||
+    (routeLayer ? [routeLayer.getLatLngs()?.[0]?.lat, routeLayer.getLatLngs()?.[0]?.lng] : null);
+
+  if (startCoord && Number.isFinite(startCoord[0]) && Number.isFinite(startCoord[1]) && map) {
+    map.setView([startCoord[0], startCoord[1]], document.body.classList.contains("mob") ? 17 : 16, {
+      animate: true,
+    });
+  } else if (lastGpsPoint && map) {
+    map.setView([lastGpsPoint.lat, lastGpsPoint.lon], 16, { animate: true });
   }
   setTimeout(() => map?.invalidateSize(), 200);
 }
@@ -1440,14 +1445,13 @@ function computeRemainingDistanceKm(userLat, userLon) {
 
 function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
   const remKm = computeRemainingDistanceKm(userLat, userLon);
-  if (latestTripData && remKm !== null) {
-    const roundedKm = Math.max(0, remKm).toFixed(1);
+  if (latestTripData && typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.5) {
+    const roundedKm = remKm.toFixed(1);
     const speed = Math.max(25, Number(liveSpeedKmh || $("avgSpeed")?.value || 60));
     const remMin = Math.round((remKm / speed) * 60);
     if ($("resDist")) $("resDist").innerText = `${roundedKm} km left`;
     if ($("resTime")) $("resTime").innerText = `${remMin} min left`;
   }
-
   syncNavHud(liveSpeedKmh, remKm);
 
   if (navFollowMode && document.body.classList.contains("cockpit-nav")) {
