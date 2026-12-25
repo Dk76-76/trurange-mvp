@@ -902,3 +902,8 @@ body.pt-fuel .nav-top-banner { background: #2c1a05; border-color: #f59e0b; }
   font-size: 15px;
   line-height: 1.15;
 }
+/* Crisp route stroke over satellite & street tiles */
+.leaflet-overlay-pane svg path.leaflet-interactive {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

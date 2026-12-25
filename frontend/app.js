@@ -139,7 +139,7 @@ function bearingDeg(lat1, lon1, lat2, lon2) {
 }
 
 // Initialize Map
-const map = L.map("map").setView([22.5, 75.5], 5);
+const map = L.map("map", { maxZoom: 21 }).setView([22.5, 75.5], 5);
 window.map = map;
 markersLayer.addTo(map);
 routeIncidentsLayer.addTo(map);
@@ -151,9 +151,9 @@ const baseLayers = {
     maxZoom: 19,
   }),
   satellite: L.tileLayer(
-    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    { attribution: "Tiles &copy; Esri", maxZoom: 19 }
-  ),
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  { attribution: "Tiles &copy; Esri", maxZoom: 21, maxNativeZoom: 19 }
+),
   terrain: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenTopoMap",
     maxZoom: 17,
