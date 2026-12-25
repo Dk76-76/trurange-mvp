@@ -6,6 +6,11 @@
   <title>TruRange</title>
   <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="manifest.json">
+  <script>
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !location.search.includes("desktop=1")) {
+      location.replace("mobile.html");
+    }
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
@@ -269,55 +274,57 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    window.TRURANGE_API = 'https://dk76-76--trurange-api-fastapi-app.us-east.modal.run';
+    window.TRURANGE_API = "https://dk76-76--trurange-api-fastapi-app.us-east.modal.run";
     (() => {
       const $ = (id) => document.getElementById(id);
-      const drawer = $('gmDrawer');
-      const sidebar = $('webSidebar');
-      const toast = $('gmDrawerToast');
+      const drawer = $("gmDrawer");
+      const sidebar = $("webSidebar");
+      const toast = $("gmDrawerToast");
 
-      const openSidebar = () => sidebar?.classList.remove('hidden');
-      const closeSidebar = () => sidebar?.classList.add('hidden');
+      const openSidebar = () => sidebar?.classList.remove("hidden");
+      const closeSidebar = () => sidebar?.classList.add("hidden");
 
-      $('gmMenuBtn')?.addEventListener('click', () => drawer?.classList.toggle('hidden'));
-      $('gmDrawerClose')?.addEventListener('click', () => drawer?.classList.add('hidden'));
-      $('gmTripToggleBtn')?.addEventListener('click', () => sidebar?.classList.toggle('hidden'));
-      $('closeSidebarBtn')?.addEventListener('click', closeSidebar);
+      $("gmMenuBtn")?.addEventListener("click", () => drawer?.classList.toggle("hidden"));
+      $("gmDrawerClose")?.addEventListener("click", () => drawer?.classList.add("hidden"));
+      $("gmTripToggleBtn")?.addEventListener("click", () => sidebar?.classList.toggle("hidden"));
+      $("closeSidebarBtn")?.addEventListener("click", closeSidebar);
 
-      $('gmAiApplyBtn')?.addEventListener('click', () => {
-        const txt = ($('gmAiPrompt')?.value || '').trim();
+      $("gmAiApplyBtn")?.addEventListener("click", () => {
+        const txt = ($("gmAiPrompt")?.value || "").trim();
         if (!txt) return;
         const m = txt.match(/(.+?)\s+(?:to|->|-)\s+(.+?)(?:\s+in\s+|$)/i);
         if (m) {
-          if ($('sourceCity')) $('sourceCity').value = m[1].trim();
-          if ($('destCity')) $('destCity').value = m[2].trim();
+          if ($("sourceCity")) $("sourceCity").value = m[1].trim();
+          if ($("destCity")) $("destCity").value = m[2].trim();
         }
         openSidebar();
-        $('planBtn')?.click();
+        $("planBtn")?.click();
       });
 
-      document.querySelectorAll('[data-gm-action]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const act = btn.getAttribute('data-gm-action');
-          drawer?.classList.add('hidden');
-          if (act === 'trip') openSidebar();
-          else if (act === 'share') {
+      document.querySelectorAll("[data-gm-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const act = btn.getAttribute("data-gm-action");
+          drawer?.classList.add("hidden");
+          if (act === "trip") openSidebar();
+          else if (act === "share") {
             navigator.clipboard?.writeText(location.href).catch(() => {});
-            if (toast) toast.textContent = 'Link copied.';
-          } else if (act === 'print') window.print();
-          else if (toast) toast.textContent = 'Coming soon.';
+            if (toast) toast.textContent = "Link copied.";
+          } else if (act === "print") window.print();
+          else if (toast) toast.textContent = "Coming soon.";
         });
       });
 
-      const revModal = $('reviewModalBackdrop');
-      $('openReviewBtn')?.addEventListener('click', () => revModal?.classList.remove('hidden'));
-      $('closeReviewBtn')?.addEventListener('click', () => revModal?.classList.add('hidden'));
-      revModal?.addEventListener('click', (e) => {
-        if (e.target === revModal) revModal.classList.add('hidden');
+      const revModal = $("reviewModalBackdrop");
+      $("openReviewBtn")?.addEventListener("click", () => revModal?.classList.remove("hidden"));
+      $('closeReviewBtn')?.addEventListener("click", () => revModal?.classList.add("hidden"));
+      revModal?.addEventListener("click", (e) => {
+        if (e.target === revModal) revModal.classList.add("hidden");
       });
-      $('carMenuClose')?.addEventListener('click', () => $('carDropdownBtn')?.click());
+      $("carMenuClose")?.addEventListener("click", () => $("carDropdownBtn")?.click());
     })();
   </script>
   <script src="app.js"></script>
 </body>
 </html>
+
+      
