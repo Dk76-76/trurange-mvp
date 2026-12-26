@@ -18,7 +18,7 @@
     <button id="reportIncidentBtn" class="pill alert" type="button">Report</button>
   </div>
 
-  <section id="sheet" class="card" data-snap="0" data-tab="0" aria-label="Trip panel">
+  <section id="sheet" class="card" data-snap="2" data-tab="0" aria-label="Trip panel">
     <button id="sheetHandle" type="button" aria-label="Drag panel"><i></i></button>
     <div id="sheetTabs" role="tablist">
       <button id="tabPlan" role="tab" aria-selected="true" type="button">Plan</button>
@@ -272,17 +272,22 @@
       const land = () => matchMedia('(orientation:landscape) and (max-height:520px)').matches;
 
       function fab() {
-  const rect = sheet.getBoundingClientRect();
-  const sheetOpen = rect.top < innerHeight * 0.72;
-  if (recenter) {
-    recenter.style.opacity = sheetOpen ? "0" : "1";
-    recenter.style.pointerEvents = sheetOpen ? "none" : "auto";
-  }
-  if (layersWrap) {
-    layersWrap.style.opacity = sheetOpen ? "0" : "1";
-    layersWrap.style.pointerEvents = sheetOpen ? "none" : "auto";
-  }
-}
+        const snapIdx = Number(sheet.dataset.snap || 2);
+        const isCollapsed = !land() && snapIdx === 2;
+        const showFabs = land() || isCollapsed;
+
+        if (recenter) {
+          recenter.style.opacity = showFabs ? '1' : '0';
+          recenter.style.pointerEvents = showFabs ? 'auto' : 'none';
+          recenter.style.bottom = land() ? '84px' : 'calc(26dvh + 68px)';
+        }
+        if (layersWrap) {
+          layersWrap.style.opacity = showFabs ? '1' : '0';
+          layersWrap.style.pointerEvents = showFabs ? 'auto' : 'none';
+          layersWrap.style.bottom = land() ? '16px' : 'calc(26dvh + 12px)';
+        }
+        R.style.setProperty('--fab-b', land() ? '16px' : 'calc(26dvh + 12px)');
+      }
 
       function setTab(k) {
         sheet.dataset.tab = k;
@@ -293,11 +298,22 @@
         sheet.dataset.snap = i;
         sheet.style.height = '';
         if (tabIndex !== null) setTab(tabIndex);
-        setTimeout(() => { fab(); fix(); }, 260);
+        fab();
+        fix();
       }
 
       ['Plan', 'Route', 'Drive'].forEach((n, k) => {
-        $('tab' + n).onclick = () => snap(Number(sheet.dataset.snap || 0), k);
+        $('tab' + n).onclick = () => {
+          const cur = Number(sheet.dataset.snap || 2);
+          snap(cur === 2 ? 0 : cur, k);
+        };
+      });
+
+      // Auto-collapse sheet immediately when user taps Start/Dest pin or Report button
+      ['pickStartMapBtn', 'pickDestMapBtn', 'reportIncidentBtn'].forEach(id => {
+        $(id)?.addEventListener('click', () => {
+          snap(2, Number(sheet.dataset.tab || 0));
+        });
       });
 
       let y0 = null;
@@ -313,7 +329,6 @@
         if (y0 === null) return;
         const nh = Math.min(innerHeight * 0.9, Math.max(innerHeight * 0.22, h0 + (y0 - e.clientY)));
         sheet.style.height = nh + 'px';
-        fab();
       };
       H.onpointerup = () => {
         if (y0 === null) return;
@@ -327,7 +342,7 @@
       new MutationObserver(() => {
         const hasResults = !rp.classList.contains('hidden');
         $('routeEmptyHint')?.classList.toggle('hidden', hasResults);
-        if (hasResults) setTab(1);
+        if (hasResults) snap(0, 1);
       }).observe(rp, { attributes: true, attributeFilter: ['class'] });
 
       new MutationObserver(() => {
@@ -335,26 +350,23 @@
         $('driveHint')?.classList.toggle('hidden', on);
       }).observe(hud, { attributes: true, attributeFilter: ['class'] });
 
-      new MutationObserver(() => setTimeout(fab, 260)).observe(dr, { attributes: true, attributeFilter: ['class'] });
+      new MutationObserver(() => setTimeout(fab, 200)).observe(dr, { attributes: true, attributeFilter: ['class'] });
 
       const revModal = $('reviewModalBackdrop');
-      $('openReviewBtn')?.addEventListener('click', () => revModal?.classList.remove('hidden'));
-      $('closeReviewBtn')?.addEventListener('click', () => revModal?.classList.add('hidden'));
+      $('openReviewBtn')?.addEventListener('click', () => revModal?.classList.remove('hidden'));$('closeReviewBtn')?.addEventListener('click', () => revModal?.classList.add('hidden'));
       revModal?.addEventListener('click', e => {
         if (e.target === revModal) revModal.classList.add('hidden');
       });
 
-      $('carMenuClose').onclick = () => $('carDropdownBtn').click();
-      $('carDropdownBtn').addEventListener('click', () => {
+      $('carMenuClose').onclick = () => $('carDropdownBtn').click();$('carDropdownBtn').addEventListener('click', () => {
         setTimeout(() => {
-          if (!$('carDropdownMenu').classList.contains('hidden')) $('carSearchInput').focus();
+          if (!$('carDropdownMenu').classList.contains('hidden'))$('carSearchInput').focus();
         }, 60);
       });
 
       ['resize', 'orientationchange'].forEach(ev => addEventListener(ev, () => { fab(); fix(); }));
       $('planBtn').addEventListener('click', fix);
-      snap(0, 0);
-      fab();
+      snap(2, 0);
 
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
     })();

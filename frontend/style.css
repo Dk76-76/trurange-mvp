@@ -302,6 +302,7 @@ body.gm-web .leaflet-top.leaflet-left {
   color: var(--brand);
   font-size: 20px;
   box-shadow: var(--sh2);
+  transition: opacity 0.18s ease, bottom 0.2s ease;
 }
 
 #gmRightLayers {
@@ -318,6 +319,7 @@ body.gm-web .leaflet-top.leaflet-left {
   background: #ffffff !important;
   border: 1px solid var(--line) !important;
   box-shadow: var(--sh2) !important;
+  transition: opacity 0.18s ease, bottom 0.2s ease;
 }
 
 #gmLayersToggleBtn {
@@ -767,7 +769,7 @@ body.mob #sheet {
   left: 0;
   right: 0;
   bottom: 0;
-  height: var(--vis, 66dvh);
+  height: var(--vis, 26dvh);
   max-height: 90dvh;
   display: flex;
   flex-direction: column;
@@ -779,16 +781,6 @@ body.mob #sheet {
   box-shadow: 0 -4px 24px rgba(11, 18, 32, 0.2);
   transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-
-body.mob #sheet {
-  z-index: 860;
-}
-body.mob #recenterGpsBtn,
-body.mob #gmRightLayers {
-  z-index: 925;
-  transition: opacity 0.18s ease;
-}
-
 body.mob #sheet[data-snap="0"] { --vis: 66dvh; }
 body.mob #sheet[data-snap="1"] { --vis: 88dvh; }
 body.mob #sheet[data-snap="2"] { --vis: 26dvh; }
@@ -888,13 +880,6 @@ body.mob #carOptionsList { flex: 1; max-height: none; }
 .coming-soon-card span {
   font-size: 11px;
   color: var(--muted);
-}
-
-/* Keep mobile sheet inputs clear of floating map buttons when expanded */
-body.mob #sheet[data-snap="1"] ~ #recenterGpsBtn,
-body.mob #sheet[data-snap="1"] ~ #gmRightLayers {
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* Floating Cancel Banner for Map Pick / Report Incident mode */
