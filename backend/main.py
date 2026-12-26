@@ -1,4 +1,5 @@
 import csv
+import math
 import os
 from datetime import datetime
 
@@ -35,7 +36,7 @@ app.add_middleware(
 )
 
 
-def _sample_coords(coords: list, max_points: int = 45) -> list:
+def _sample_coords(coords: list, max_points: int = 80) -> list:
     if not coords or len(coords) <= max_points:
         return list(coords or [])
     step = (len(coords) - 1) / (max_points - 1)
@@ -43,7 +44,6 @@ def _sample_coords(coords: list, max_points: int = 45) -> list:
 
 
 def _haversine_km_local(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    import math
     r = 6371.0
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dp = math.radians(lat2 - lat1)
@@ -52,28 +52,93 @@ def _haversine_km_local(lat1: float, lon1: float, lat2: float, lon2: float) -> f
     return 2 * r * math.asin(math.sqrt(a))
 
 
+def _find_sustained_ghat_window(
+    distances_km: list[float],
+    elevations_m: list[float],
+    coords: list,
+) -> dict | None:
+    n = min(len(distances_km), len(elevations_m), len(coords))
+    if n < 3:
+        return None
+
+    start_idx = None
+    end_idx = None
+    window_span_km = 6.0
+
+    for i in range(n - 1):
+        j = i
+        while j + 1 < n and (distances_km[j + 1] - distances_km[i]) <= window_span_km:
+            j += 1
+
+        seg_dist_km = distances_km[j] - distances_km[i]
+        if seg_dist_km < 2.5:
+            continue
+
+        gain_m = elevations_m[j] - elevations_m[i]
+        grade_pct = (gain_m / (seg_dist_km * 1000.0)) * 100.0
+
+        if gain_m >= 50.0 and grade_pct >= 1.5:
+            start_idx = i
+            end_idx = j
+            break
+
+    if start_idx is None or end_idx is None:
+        return None
+
+    # Snap start_idx back to the valley floor / trough before the climb
+    trough_idx = start_idx
+    min_alt = elevations_m[start_idx]
+    lookback = max(0, start_idx - 8)
+    for k in range(start_idx - 1, lookback - 1, -1):
+        if elevations_m[k] <= min_alt + 8.0:
+            min_alt = elevations_m[k]
+            trough_idx = k
+        elif elevations_m[k] > min_alt + 35.0:
+            break
+    start_idx = trough_idx
+
+    peak_idx = end_idx
+    peak_alt = elevations_m[end_idx]
+    for k in range(end_idx, n):
+        if elevations_m[k] >= peak_alt - 10.0:
+            peak_alt = max(peak_alt, elevations_m[k])
+            peak_idx = k
+
+    return {
+        "climb_start_km": round(distances_km[start_idx], 1),
+        "climb_end_km": round(distances_km[peak_idx], 1),
+        "climb_start_coord": [round(float(coords[start_idx][0]), 5), round(float(coords[start_idx][1]), 5)],
+        "climb_end_coord": [round(float(coords[peak_idx][0]), 5), round(float(coords[peak_idx][1]), 5)],
+        "ghat_gain_m": round(max(0.0, peak_alt - elevations_m[start_idx]), 1),
+        "is_summit_finish": peak_idx >= n - 2,
+    }
+
+
 def analyze_route_elevation(
     path_coordinates: list,
     vehicle_weight_kg: float,
     powertrain_type: str,
     base_expected_km: float,
 ) -> dict:
-    sampled = _sample_coords(path_coordinates, max_points=45)
+    sampled = _sample_coords(path_coordinates, max_points=80)
+    empty_result = {
+        "available": False,
+        "elevation_gain_m": 0.0,
+        "elevation_loss_m": 0.0,
+        "max_altitude_m": 0.0,
+        "impact_km": 0.0,
+        "steep_climb_warning": False,
+        "recommended_extra_reserve_pct": 0,
+        "climb_start_km": None,
+        "climb_end_km": None,
+        "climb_start_coord": None,
+        "climb_end_coord": None,
+        "ghat_gain_m": 0.0,
+        "is_summit_finish": False,
+        "profile": [],
+    }
     if len(sampled) < 2:
-        return {
-            "available": False,
-            "elevation_gain_m": 0.0,
-            "elevation_loss_m": 0.0,
-            "max_altitude_m": 0.0,
-            "impact_km": 0.0,
-            "steep_climb_warning": False,
-            "recommended_extra_reserve_pct": 0,
-            "climb_start_km": None,
-            "climb_end_km": None,
-            "climb_start_coord": None,
-            "climb_end_coord": None,
-            "profile": [],
-        }
+        return empty_result
 
     lats = ",".join(f"{float(pt[0]):.5f}" for pt in sampled)
     lons = ",".join(f"{float(pt[1]):.5f}" for pt in sampled)
@@ -92,22 +157,8 @@ def analyze_route_elevation(
         elevations = []
 
     if len(elevations) != len(sampled):
-        return {
-            "available": False,
-            "elevation_gain_m": 0.0,
-            "elevation_loss_m": 0.0,
-            "max_altitude_m": 0.0,
-            "impact_km": 0.0,
-            "steep_climb_warning": False,
-            "recommended_extra_reserve_pct": 0,
-            "climb_start_km": None,
-            "climb_end_km": None,
-            "climb_start_coord": None,
-            "climb_end_coord": None,
-            "profile": [],
-        }
+        return empty_result
 
-    # Cumulative distance along sampled points
     cum_km = [0.0]
     for i in range(1, len(sampled)):
         d = _haversine_km_local(
@@ -118,27 +169,14 @@ def analyze_route_elevation(
 
     gain_m = 0.0
     loss_m = 0.0
-    climb_indices = []
     for i in range(1, len(elevations)):
         diff = elevations[i] - elevations[i - 1]
         if diff > 0:
             gain_m += diff
-            if diff >= 12.0:  # noticeable climb step
-                climb_indices.append(i)
         else:
             loss_m += abs(diff)
 
-    climb_start_km = None
-    climb_end_km = None
-    climb_start_coord = None
-    climb_end_coord = None
-    if climb_indices:
-        start_idx = max(0, climb_indices[0] - 1)
-        end_idx = climb_indices[-1]
-        climb_start_km = round(cum_km[start_idx], 1)
-        climb_end_km = round(cum_km[end_idx], 1)
-        climb_start_coord = [round(float(sampled[start_idx][0]), 5), round(float(sampled[start_idx][1]), 5)]
-        climb_end_coord = [round(float(sampled[end_idx][0]), 5), round(float(sampled[end_idx][1]), 5)]
+    ghat_win = _find_sustained_ghat_window(cum_km, elevations, sampled)
 
     g = 9.81
     climb_energy_kwh = (vehicle_weight_kg * g * gain_m) / 3_600_000.0
@@ -152,7 +190,8 @@ def analyze_route_elevation(
     impact_km = -round(min(raw_loss_km, max(10.0, base_expected_km * 0.35)), 1)
 
     max_alt = round(max(elevations), 1)
-    steep_warning = gain_m >= 500.0 or abs(impact_km) >= 18.0
+    ghat_gain_m = ghat_win["ghat_gain_m"] if ghat_win else 0.0
+    steep_warning = bool(ghat_win) or gain_m >= 500.0 or abs(impact_km) >= 18.0
     extra_reserve = 12 if gain_m >= 900.0 else (7 if steep_warning else 0)
 
     profile = [
@@ -172,10 +211,12 @@ def analyze_route_elevation(
         "impact_km": impact_km,
         "steep_climb_warning": steep_warning,
         "recommended_extra_reserve_pct": extra_reserve,
-        "climb_start_km": climb_start_km,
-        "climb_end_km": climb_end_km,
-        "climb_start_coord": climb_start_coord,
-        "climb_end_coord": climb_end_coord,
+        "climb_start_km": ghat_win["climb_start_km"] if ghat_win else None,
+        "climb_end_km": ghat_win["climb_end_km"] if ghat_win else None,
+        "climb_start_coord": ghat_win["climb_start_coord"] if ghat_win else None,
+        "climb_end_coord": ghat_win["climb_end_coord"] if ghat_win else None,
+        "ghat_gain_m": ghat_gain_m,
+        "is_summit_finish": ghat_win["is_summit_finish"] if ghat_win else False,
         "profile": profile,
     }
 
@@ -265,13 +306,33 @@ def plan_trip(req: TripPlanRequest):
         elevation_gain_m_per_km=1.5,
     )
 
-    curb_weight_kg = float(car.get("curb_weight_kg", 1550) if hasattr(car, "get") else 1550)
-    elevation_info = analyze_route_elevation(
-        path_coordinates=full_coords,
-        vehicle_weight_kg=curb_weight_kg + float(req.payload_kg),
-        powertrain_type=car["powertrain_type"],
-        base_expected_km=current_insights["expected_km"],
-    )
+    try:
+        curb_weight_kg = float(car.get("curb_weight_kg", 1550) if hasattr(car, "get") else 1550)
+        if not math.isfinite(curb_weight_kg) or curb_weight_kg <= 0:
+            curb_weight_kg = 1550.0
+        elevation_info = analyze_route_elevation(
+            path_coordinates=full_coords,
+            vehicle_weight_kg=curb_weight_kg + float(req.payload_kg),
+            powertrain_type=car["powertrain_type"],
+            base_expected_km=current_insights["expected_km"],
+        )
+    except Exception:
+        elevation_info = {
+            "available": False,
+            "elevation_gain_m": 0.0,
+            "elevation_loss_m": 0.0,
+            "max_altitude_m": 0.0,
+            "impact_km": 0.0,
+            "steep_climb_warning": False,
+            "recommended_extra_reserve_pct": 0,
+            "climb_start_km": None,
+            "climb_end_km": None,
+            "climb_start_coord": None,
+            "climb_end_coord": None,
+            "ghat_gain_m": 0.0,
+            "is_summit_finish": False,
+            "profile": [],
+        }
 
     if elevation_info["available"]:
         breakdown = current_insights.setdefault("impact_breakdown_km", {})
@@ -283,8 +344,10 @@ def plan_trip(req: TripPlanRequest):
         band = current_insights.get("range_band_km") or {}
         spread = max(
             15.0,
-            (float(band.get("optimistic", current_insights["expected_km"] + 20))
-             - float(band.get("conservative", current_insights["expected_km"] - 20)))
+            (
+                float(band.get("optimistic", current_insights["expected_km"] + 20))
+                - float(band.get("conservative", current_insights["expected_km"] - 20))
+            )
             / 2.0,
         )
         band["conservative"] = round(current_insights["expected_km"] - spread, 1)

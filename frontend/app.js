@@ -5,7 +5,9 @@ const API_BASE =
 let allCars = [];
 let activePowertrainFilter = "Diesel";
 let routeLayer = null;
+let drivenRouteLayer = null;
 let altRouteLayers = [];
+let altHitLayers = [];
 let currentRouteOptions = [];
 let activeRouteIndex = 0;
 let currentWeatherSegments = [];
@@ -209,6 +211,29 @@ function setBaseMapLayer(key = "street") {
 setBaseMapLayer("street");
 setTimeout(() => map.invalidateSize(), 200);
 
+// ---- GPS Turn-On Prompt Banner ----
+function ensureLocationPromptBanner() {
+  let el = $("gpsPromptBanner");
+  if (el) return el;
+  el = document.createElement("div");
+  el.id = "gpsPromptBanner";
+  el.className = "hidden";
+  el.innerHTML = `
+    <span>Turn on Location for live speed &amp; route tracking</span>
+    <button id="gpsEnableBtn" type="button">Enable</button>
+  `;
+  document.body.appendChild(el);
+  el.querySelector("#gpsEnableBtn")?.addEventListener("click", () => {
+    el.classList.add("hidden");
+    startLiveLocation();
+  });
+  return el;
+}
+
+function showLocationPrompt(show = true) {
+  ensureLocationPromptBanner().classList.toggle("hidden", !show);
+}
+
 // ---- Phone Auto-Rotate / Compass Heading (iOS + Android) ----
 function normalizeAngle(deg) {
   return ((deg % 360) + 360) % 360;
@@ -270,7 +295,6 @@ async function enableAutoRotateFromGesture() {
   }
 }
 
-// Re-invalidate map size cleanly on phone screen orientation change
 window.addEventListener("orientationchange", () => {
   setTimeout(() => map?.invalidateSize(), 250);
 });
@@ -675,6 +699,7 @@ function startLiveLocation() {
 
   gpsWatchId = navigator.geolocation.watchPosition(
     (pos) => {
+      showLocationPrompt(false);
       const { latitude: lat, longitude: lon, speed, heading, accuracy } = pos.coords;
       const now = pos.timestamp || Date.now();
       const acc = typeof accuracy === "number" && accuracy > 0 ? accuracy : 999;
@@ -764,6 +789,9 @@ function startLiveLocation() {
           ? "GPS signal unavailable"
           : "GPS timeout";
       updateLiveStatusUI(msg, false);
+      if (err.code === 1 || err.code === 2) {
+        showLocationPrompt(true);
+      }
     },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
   );
@@ -1429,7 +1457,12 @@ function syncPitstopsForRoute(idx, selected, tripData) {
 
 function renderRouteOptions(data) {
   altRouteLayers.forEach((layer) => map?.hasLayer(layer) && map.removeLayer(layer));
+  altHitLayers.forEach((layer) => map?.hasLayer(layer) && map.removeLayer(layer));
+  if (drivenRouteLayer && map?.hasLayer(drivenRouteLayer)) map.removeLayer(drivenRouteLayer);
   altRouteLayers = [];
+  altHitLayers = [];
+  drivenRouteLayer = null;
+
   const options =
     Array.isArray(data.route_options) && data.route_options.length > 0
       ? data.route_options
@@ -1455,8 +1488,18 @@ function renderRouteOptions(data) {
       opacity: isActive ? 0.95 : 0.6,
       dashArray: isActive ? null : "8, 8",
     }).addTo(map);
+
+    // Thick invisible touch target so mobile users can tap alternate routes easily
+    const hitLayer = L.polyline(opt.path_coordinates, {
+      color: "#000000",
+      weight: 22,
+      opacity: 0,
+    }).addTo(map);
+
     layer.on("click", () => selectRouteOption(idx, data, false));
+    hitLayer.on("click", () => selectRouteOption(idx, data, false));
     altRouteLayers.push(layer);
+    altHitLayers.push(hitLayer);
   });
 
   selectRouteOption(0, data, false);
@@ -1467,8 +1510,17 @@ function selectRouteOption(idx, tripData, restartArrow = false) {
   const selected = currentRouteOptions[idx];
   if (!selected) return;
 
+  if (drivenRouteLayer && map?.hasLayer(drivenRouteLayer)) {
+    map.removeLayer(drivenRouteLayer);
+    drivenRouteLayer = null;
+  }
+
   altRouteLayers.forEach((layer, i) => {
     const isActive = i === idx;
+    const optCoords = currentRouteOptions[i]?.path_coordinates;
+    if (Array.isArray(optCoords) && optCoords.length >= 2) {
+      layer.setLatLngs(optCoords);
+    }
     layer.setStyle({
       color: isActive ? "#00e5ff" : "#64748b",
       weight: isActive ? 5 : 4,
@@ -1752,6 +1804,39 @@ function computeRemainingDistanceKm(userLat, userLon) {
   return remM / 1000;
 }
 
+// Live blue route line trim (driven part turns grey, reverse restores cyan)
+function trimActiveRouteLine(userLat, userLon) {
+  const opt = currentRouteOptions[activeRouteIndex];
+  const coords = opt?.path_coordinates || latestTripData?.route?.path_coordinates;
+  if (!routeLayer || !Array.isArray(coords) || coords.length < 2) return;
+
+  let nearestIdx = 0;
+  let nearestDistM = Infinity;
+  for (let i = 0; i < coords.length; i++) {
+    const d = distanceMeters(userLat, userLon, coords[i][0], coords[i][1]);
+    if (d < nearestDistM) {
+      nearestDistM = d;
+      nearestIdx = i;
+    }
+  }
+
+  const drivenCoords = coords.slice(0, nearestIdx + 1);
+  const remainingCoords = coords.slice(nearestIdx);
+
+  if (remainingCoords.length >= 2) {
+    routeLayer.setLatLngs(remainingCoords);
+  }
+  if (!drivenRouteLayer) {
+    drivenRouteLayer = L.polyline(drivenCoords, {
+      color: "#94a3b8",
+      weight: 4,
+      opacity: 0.45,
+    }).addTo(map);
+  } else {
+    drivenRouteLayer.setLatLngs(drivenCoords);
+  }
+}
+
 function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
   const remKm = computeRemainingDistanceKm(userLat, userLon);
 
@@ -1782,6 +1867,7 @@ function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
     }
   }
 
+  trimActiveRouteLine(userLat, userLon);
   checkLiveGhatTransition(userLat, userLon);
   syncNavHud(liveSpeedKmh, remKm);
 
