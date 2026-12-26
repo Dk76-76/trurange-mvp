@@ -27,11 +27,19 @@ const selectedLocationCoords = {
 };
 
 // Real GPS Live Tracking state
+const GPS_MAX_JUMP_KM = 3.0;
+const GPS_STALE_MS = 1800;
 let gpsWatchId = null;
 let liveUserMarker = null;
 let lastGpsPoint = null;
 let isUserDriving = false;
 let smoothedSpeedKmh = 0;
+let gpsZeroTimer = null;
+
+// Phone auto-rotate / compass state
+let autoRotateEnabled = true;
+let smoothHeadingDeg = 0;
+let compassBound = false;
 
 // Ghat section tracking state
 let activeGhatWindow = null; // { startKm, endKm, startCoord, endCoord, gainM, reservePct }
@@ -138,8 +146,8 @@ function bearingDeg(lat1, lon1, lat2, lon2) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
-// Initialize Map with high maxZoom scaling
-const map = L.map("map", { minZoom: 3, maxZoom: 19 }).setView([22.5, 75.5], 5);
+// Initialize Map with high maxZoom over-zoom scaling (never goes blank)
+const map = L.map("map", { minZoom: 3, maxZoom: 22, preferCanvas: true }).setView([22.5, 75.5], 5);
 window.map = map;
 markersLayer.addTo(map);
 pickMarkersLayer.addTo(map);
@@ -151,23 +159,29 @@ const baseLayers = {
   street: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
     minZoom: 3,
-    maxZoom: 19,
+    maxZoom: 22,
     maxNativeZoom: 19,
+    keepBuffer: 4,
+    updateWhenIdle: false,
   }),
   satellite: L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     {
       attribution: "Tiles &copy; Esri",
       minZoom: 3,
-      maxZoom: 19,
-      maxNativeZoom: 19,
+      maxZoom: 22,
+      maxNativeZoom: 18,
+      keepBuffer: 4,
+      updateWhenIdle: false,
     }
   ),
   terrain: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenTopoMap",
     minZoom: 3,
-    maxZoom: 19,
+    maxZoom: 22,
     maxNativeZoom: 17,
+    keepBuffer: 4,
+    updateWhenIdle: false,
   }),
 };
 
@@ -194,6 +208,77 @@ function setBaseMapLayer(key = "street") {
 
 setBaseMapLayer("street");
 setTimeout(() => map.invalidateSize(), 200);
+
+// ---- Phone Auto-Rotate / Compass Heading (iOS + Android) ----
+function normalizeAngle(deg) {
+  return ((deg % 360) + 360) % 360;
+}
+
+function applyMapRotation(headingDeg) {
+  const pane = map?.getPane?.("mapPane") || map?.getContainer?.();
+  if (!pane) return;
+  if (!autoRotateEnabled) {
+    pane.style.transformOrigin = "";
+    return;
+  }
+  if (liveUserMarker) {
+    const arrowEl = liveUserMarker.getElement()?.firstElementChild;
+    if (arrowEl) {
+      arrowEl.style.transform = isUserDriving
+        ? `rotate(${headingDeg - 90}deg)`
+        : "rotate(0deg)";
+    }
+  }
+}
+
+function handleDeviceOrientation(e) {
+  if (!autoRotateEnabled) return;
+  let heading = null;
+  if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
+    heading = e.webkitCompassHeading;
+  } else if (e.absolute && typeof e.alpha === "number") {
+    heading = (360 - e.alpha) % 360;
+  } else if (typeof e.alpha === "number") {
+    heading = (360 - e.alpha) % 360;
+  }
+  if (heading === null) return;
+
+  const diff = ((heading - smoothHeadingDeg + 540) % 360) - 180;
+  smoothHeadingDeg = normalizeAngle(smoothHeadingDeg + diff * 0.25);
+  applyMapRotation(smoothHeadingDeg);
+}
+
+async function enableAutoRotateFromGesture() {
+  autoRotateEnabled = true;
+  if (
+    typeof DeviceOrientationEvent !== "undefined" &&
+    typeof DeviceOrientationEvent.requestPermission === "function"
+  ) {
+    try {
+      const res = await DeviceOrientationEvent.requestPermission();
+      if (res !== "granted") return;
+    } catch {
+      return;
+    }
+  }
+  if (compassBound) return;
+  compassBound = true;
+  if ("ondeviceorientationabsolute" in window) {
+    window.addEventListener("deviceorientationabsolute", handleDeviceOrientation, true);
+  } else if ("ondeviceorientation" in window) {
+    window.addEventListener("deviceorientation", handleDeviceOrientation, true);
+  }
+}
+
+// Re-invalidate map size cleanly on phone screen orientation change
+window.addEventListener("orientationchange", () => {
+  setTimeout(() => map?.invalidateSize(), 250);
+});
+if (screen?.orientation?.addEventListener) {
+  screen.orientation.addEventListener("change", () => {
+    setTimeout(() => map?.invalidateSize(), 250);
+  });
+}
 
 // ---- Ghat Section Start / End Detection & Banners ----
 function ensureGhatAlertBanner() {
@@ -529,7 +614,7 @@ $("avgSpeed")?.addEventListener("input", (e) => {
 });
 $("planBtn")?.addEventListener("click", calculateTrip);
 
-// Live GPS Tracking
+// Live GPS Tracking (Smooth speed + 3 km jump guard + fast 0 km/h decay)
 function getLiveArrowIcon(driving) {
   return L.divIcon({
     className: "trurange-live-gps",
@@ -567,6 +652,18 @@ function updateLiveStatusUI(text, driving) {
   syncCockpitOverlay();
 }
 
+function scheduleGpsZeroSnap() {
+  clearTimeout(gpsZeroTimer);
+  gpsZeroTimer = setTimeout(() => {
+    smoothedSpeedKmh = 0;
+    isUserDriving = false;
+    updateLiveStatusUI("Stopped / Parked · 0.0 km/h", false);
+    if (lastGpsPoint) {
+      updateLiveTripProgress(lastGpsPoint.lat, lastGpsPoint.lon, 0);
+    }
+  }, GPS_STALE_MS);
+}
+
 function startLiveLocation() {
   if (!("geolocation" in navigator)) {
     updateLiveStatusUI("GPS not supported on this device", false);
@@ -582,24 +679,37 @@ function startLiveLocation() {
       const now = pos.timestamp || Date.now();
       const acc = typeof accuracy === "number" && accuracy > 0 ? accuracy : 999;
 
+      if (acc > 60 && lastGpsPoint) return;
+
       let rawSpeedKmh = 0;
       let calculatedHeading = null;
 
-      if (typeof speed === "number" && !Number.isNaN(speed) && speed >= 0) {
-        rawSpeedKmh = speed * 3.6;
-      } else if (lastGpsPoint && acc <= 150) {
+      if (lastGpsPoint) {
         const distM = distanceMeters(lastGpsPoint.lat, lastGpsPoint.lon, lat, lon);
-        const dtSec = (now - lastGpsPoint.time) / 1000;
-        if (dtSec >= 1.5 && distM >= 8) {
+        const jumpKm = distM / 1000;
+        const dtSec = Math.max(0.25, (now - lastGpsPoint.time) / 1000);
+
+        if (jumpKm > GPS_MAX_JUMP_KM) {
+          updateLiveStatusUI(`GPS jump ignored (${jumpKm.toFixed(1)} km)`, false);
+          return;
+        }
+
+        if (typeof speed === "number" && !Number.isNaN(speed) && speed >= 0) {
+          rawSpeedKmh = speed * 3.6;
+        } else if (dtSec <= 5 && distM >= 3) {
           const calcKmh = (distM / dtSec) * 3.6;
           if (calcKmh <= 220) {
             rawSpeedKmh = calcKmh;
             calculatedHeading = bearingDeg(lastGpsPoint.lat, lastGpsPoint.lon, lat, lon);
           }
         }
+      } else if (typeof speed === "number" && !Number.isNaN(speed) && speed >= 0) {
+        rawSpeedKmh = speed * 3.6;
       }
 
-      if (rawSpeedKmh < 4 || acc > 500) rawSpeedKmh = 0;
+      if (rawSpeedKmh < 1.5 || (acc > 25 && rawSpeedKmh < 5)) {
+        rawSpeedKmh = 0;
+      }
 
       smoothedSpeedKmh =
         rawSpeedKmh === 0
@@ -607,12 +717,12 @@ function startLiveLocation() {
           : Number((smoothedSpeedKmh * 0.65 + rawSpeedKmh * 0.35).toFixed(1));
 
       const speedKmh = smoothedSpeedKmh;
-      isUserDriving = speedKmh > 5;
+      isUserDriving = speedKmh > 3;
 
       const angle =
         typeof heading === "number" && !Number.isNaN(heading)
           ? heading
-          : calculatedHeading ?? 0;
+          : calculatedHeading ?? smoothHeadingDeg ?? 0;
 
       const icon = getLiveArrowIcon(isUserDriving);
       if (!liveUserMarker) {
@@ -644,6 +754,7 @@ function startLiveLocation() {
 
       updateLiveTripProgress(lat, lon, speedKmh);
       if (acc <= 500) lastGpsPoint = { lat, lon, time: now };
+      scheduleGpsZeroSnap();
     },
     (err) => {
       const msg =
@@ -654,11 +765,12 @@ function startLiveLocation() {
           : "GPS timeout";
       updateLiveStatusUI(msg, false);
     },
-    { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
   );
 }
 
 function stopLiveLocation() {
+  clearTimeout(gpsZeroTimer);
   if (gpsWatchId !== null) {
     navigator.geolocation.clearWatch(gpsWatchId);
     gpsWatchId = null;
@@ -1101,11 +1213,11 @@ function syncRouteCostSummary(selected, tripData) {
   const expRatio = baseExp > 0 ? selExp / baseExp : 1;
 
   const rawFuel =
-  baseCost.energy_or_fuel_inr ??
-  baseCost.fuel_cost_inr ??
-  baseCost.energy_cost_inr ??
-  0;
-const energyEst = Math.round(Number(rawFuel || 0) * distRatio);
+    baseCost.energy_or_fuel_inr ??
+    baseCost.fuel_cost_inr ??
+    baseCost.energy_cost_inr ??
+    0;
+  const energyEst = Math.round(Number(rawFuel || 0) * distRatio);
 
   const isLocalShort = Number(selected.distance_km || 0) < 15 && selExp === 0;
   const tollEst = isLocalShort
@@ -1500,7 +1612,7 @@ function syncNavHud(speedKmh, remKm) {
   const sp = Math.max(0, Math.round(Number(speedKmh || 0)));
   const hasValidRem = typeof remKm === "number" && Number.isFinite(remKm) && remKm > 0.2;
   const kmLeft = hasValidRem ? remKm : plannedDist;
-  
+
   const minsLeft = hasValidRem
     ? Math.round((kmLeft / Math.max(35, sp > 12 ? sp : Number($("avgSpeed")?.value || 65))) * 60)
     : Math.max(1, Math.round(plannedHrs * 60));
@@ -1509,10 +1621,10 @@ function syncNavHud(speedKmh, remKm) {
     minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft} min`;
 
   const arrivalClock = new Date(Date.now() + minsLeft * 60000).toLocaleTimeString("en-US", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 
   if ($("navSpeedVal")) $("navSpeedVal").textContent = sp;
   if ($("navDistLeft")) $("navDistLeft").textContent = kmLeft > 0 ? kmLeft.toFixed(1) : "--";
@@ -1557,6 +1669,7 @@ function enterFullscreenNav() {
     hud.style.display = "flex";
   }
 
+  enableAutoRotateFromGesture();
   setNavWakeLock(true);
   startLiveLocation();
 
@@ -1676,6 +1789,17 @@ function updateLiveTripProgress(userLat, userLon, liveSpeedKmh) {
     map.panTo([userLat, userLon], { animate: true, duration: 0.45 });
   }
 }
+
+window.trurangeResolveIncident = function (lat, lon) {
+  try {
+    const cached = JSON.parse(localStorage.getItem(INCIDENTS_CACHE_KEY) || "[]");
+    const next = cached.filter(
+      (inc) => !(Math.abs(Number(inc.lat) - Number(lat)) < 1e-4 && Math.abs(Number(inc.lon) - Number(lon)) < 1e-4)
+    );
+    localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(next));
+  } catch {}
+  syncRouteIncidents();
+};
 
 function renderIncidentPin(inc) {
   const meta = INCIDENT_META[inc.type] || INCIDENT_META.hazard;
