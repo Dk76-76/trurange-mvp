@@ -779,6 +779,16 @@ body.mob #sheet {
   box-shadow: 0 -4px 24px rgba(11, 18, 32, 0.2);
   transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+
+body.mob #sheet {
+  z-index: 860;
+}
+body.mob #recenterGpsBtn,
+body.mob #gmRightLayers {
+  z-index: 925;
+  transition: opacity 0.18s ease;
+}
+
 body.mob #sheet[data-snap="0"] { --vis: 66dvh; }
 body.mob #sheet[data-snap="1"] { --vis: 88dvh; }
 body.mob #sheet[data-snap="2"] { --vis: 26dvh; }

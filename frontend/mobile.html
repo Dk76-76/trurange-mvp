@@ -272,13 +272,17 @@
       const land = () => matchMedia('(orientation:landscape) and (max-height:520px)').matches;
 
       function fab() {
-        let top = land() ? innerHeight : sheet.getBoundingClientRect().top;
-        if (!dr.classList.contains('hidden')) top = Math.min(top, dr.getBoundingClientRect().top);
-        const b = land() ? 16 : Math.max(16, innerHeight - top + 12);
-        R.style.setProperty('--fab-b', b + 'px');
-        if (layersWrap) layersWrap.style.bottom = b + 'px';
-        if (recenter) recenter.style.bottom = (b + 68) + 'px';
-      }
+  const rect = sheet.getBoundingClientRect();
+  const sheetOpen = rect.top < innerHeight * 0.72;
+  if (recenter) {
+    recenter.style.opacity = sheetOpen ? "0" : "1";
+    recenter.style.pointerEvents = sheetOpen ? "none" : "auto";
+  }
+  if (layersWrap) {
+    layersWrap.style.opacity = sheetOpen ? "0" : "1";
+    layersWrap.style.pointerEvents = sheetOpen ? "none" : "auto";
+  }
+}
 
       function setTab(k) {
         sheet.dataset.tab = k;
